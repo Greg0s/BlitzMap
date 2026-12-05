@@ -24,6 +24,10 @@ npm run dev        # generates public/data/cities.json on first run
 | `npm run stats` | Prints radii, pars and daily challenges on real data, to tune `src/core/config.ts` |
 | `npm run build:static` | Static build with relative paths, for hosting in a subfolder |
 
+## Deployment
+
+Every push to `main` runs `.github/workflows/deploy.yml`: unit tests, `npm run build:static`, then a deploy to GitHub Pages at https://greg0s.github.io/BlitzMap/. In the repository settings, Pages must use **GitHub Actions** as its source.
+
 ## Layout
 
 - `src/core/`: game rules, no UI, fully tested. Specification: [docs/core-spec.md](docs/core-spec.md).
