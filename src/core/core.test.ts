@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateChallenge, playableCountries } from './challenge';
-import { COUNTRY, DIFFICULTIES, RADIUS } from './config';
+import { COUNTRY, COUNTRY_RACE, DIFFICULTIES, RADIUS } from './config';
+import { CountryGraph, generateCountryRace, newCountryRace, submitCountry, type Country } from './countryRace';
 import { makeDb, refBand } from './fixtures';
 import { currentRadiusKm, jumpCount, newGame, submit } from './game';
 import { distanceKm } from './geo';
@@ -247,5 +248,73 @@ describe('country mode', () => {
     const many = Array.from({ length: COUNTRY.minCities }, (_, i) => ({ name: `A${i}`, lat: 0, lon: i * 0.01, country: 'AA' }));
     const few = [{ name: 'B0', lat: 1, lon: 1, country: 'BB' }];
     expect(playableCountries(makeDb([...many, ...few]))).toEqual([{ country: 'AA', cities: COUNTRY.minCities }]);
+  });
+});
+
+describe('country to country', () => {
+  // A chain A – B – C – D by land, plus an island I 150 km off A and an island J 900 km off D.
+  const country = (code: string, names: string[], land: string[], sea: Record<string, number> = {}, areaKm2 = 100_000): Country => ({
+    code,
+    names,
+    lat: 0,
+    lon: 0,
+    areaKm2,
+    land,
+    sea,
+  });
+  const graph = new CountryGraph(
+    [
+      country('AA', ['Alpha', 'Alphaland'], ['BB'], { II: 150 }),
+      country('BB', ['Bêta', 'Congo'], ['AA', 'CC']),
+      country('CC', ['Gamma', 'Congo'], ['BB', 'DD']),
+      country('DD', ['Delta'], ['CC'], { JJ: 900 }),
+      country('II', ['Island'], [], { AA: 150 }, 5_000),
+      country('JJ', ['Far Isle'], [], { DD: 900 }),
+    ],
+    300,
+  );
+  const setup = { start: 'AA', target: 'DD', par: 3, difficulty: 'normal' as const };
+
+  it('links land borders and short sea crossings only', () => {
+    expect(graph.link('AA', 'BB')).toBe('land');
+    expect(graph.link('II', 'AA')).toBe('sea');
+    expect(graph.link('DD', 'JJ')).toBeNull();
+    expect(graph.distance('II', 'DD')).toBe(4);
+    expect(graph.distance('AA', 'JJ')).toBeNull();
+  });
+
+  it('accepts names in any listed language, ignoring case and accents', () => {
+    expect(graph.findByName('beta')).toEqual(['BB']);
+    expect(graph.findByName('ALPHALAND')).toEqual(['AA']);
+  });
+
+  it('rejects unknown, visited and non-neighbouring countries', () => {
+    const g = newCountryRace(setup, 0);
+    expect(submitCountry(graph, g, 'Atlantis', 0).result.kind).toBe('unknown');
+    expect(submitCountry(graph, g, 'Alpha', 0).result.kind).toBe('visited');
+    const far = submitCountry(graph, g, 'Gamma', 0);
+    expect(far.result).toEqual({ kind: 'not_neighbour', code: 'CC' });
+    expect(far.state.errors).toBe(1);
+  });
+
+  it('jumps by land or sea and wins on the target', () => {
+    let g = newCountryRace(setup, 0);
+    const sea = submitCountry(graph, g, 'Island', 1000);
+    expect(sea.result).toEqual({ kind: 'jump', code: 'II', by: 'sea' });
+    g = submitCountry(graph, g, 'Beta', 1000).state;
+    // "Congo" names BB (visited) and CC: the unvisited neighbour is chosen.
+    g = submitCountry(graph, g, 'Congo', 2000).state;
+    expect(g.route).toEqual(['AA', 'BB', 'CC']);
+    const win = submitCountry(graph, g, 'Delta', 3000);
+    expect(win.result).toEqual({ kind: 'win', code: 'DD', by: 'land' });
+    expect(win.state.finishedAtMs).toBe(3000);
+  });
+
+  it('draws a reachable race between big countries, deterministic for a seed', () => {
+    const a = generateCountryRace(graph, 'seed-1', 'normal');
+    expect(generateCountryRace(graph, 'seed-1', 'normal')).toEqual(a);
+    expect(['II', 'JJ']).not.toContain(a.start); // II is too small, JJ has no neighbour
+    expect(a.par).toBe(graph.distance(a.start, a.target));
+    expect(a.par).toBeLessThanOrEqual(COUNTRY_RACE.par.normal[1]);
   });
 });

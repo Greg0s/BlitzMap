@@ -1,9 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { dailySeed, generateChallenge, playableCountries } from '../core/challenge';
+import { generateCountryRace, type CountryRaceSetup } from '../core/countryRace';
+import { countryGraph, flag } from './countries';
+import { CountryRaceScreen } from './CountryRaceScreen';
 import type { GameSetup } from '../core/game';
 import { computeScore, golfLabel } from '../core/score';
 import type { Continent, DifficultyId } from '../core/types';
-import { GameScreen, type GameOutcome } from './GameScreen';
+import { GameScreen } from './GameScreen';
 import { countryName, detectLang, formatTime, storage, STRINGS, type Lang, type Strings } from './i18n';
 import { LogoMark, Wordmark } from './Logo';
 import { useWorld, type World } from './useWorld';
@@ -11,7 +14,8 @@ import { useWorld, type World } from './useWorld';
 const Globe = lazy(() => import('./three/Globe').then((m) => ({ default: m.Globe })));
 
 type Mode = 'daily' | 'free';
-type Scope = 'country' | 'continent';
+type Scope = 'country' | 'continent' | 'countries';
+const SCOPES: Scope[] = ['country', 'countries', 'continent'];
 
 /** Last country played, else the browser's region, else France. */
 function defaultCountry(playable: string[]): string {
@@ -26,7 +30,15 @@ function defaultCountry(playable: string[]): string {
 type Screen =
   | { kind: 'home' }
   | { kind: 'game'; mode: Mode; setup: GameSetup; key: number }
-  | { kind: 'result'; mode: Mode; outcome: GameOutcome };
+  | { kind: 'race'; setup: CountryRaceSetup; key: number }
+  | { kind: 'result'; summary: RaceSummary };
+
+/** What the result screen shows, for both city races and country races. */
+interface RaceSummary {
+  par: number;
+  seconds: number;
+  route: { kind: 'cities'; ids: number[] } | { kind: 'countries'; codes: string[] };
+}
 
 interface DailyRecord {
   score: number;
@@ -68,6 +80,7 @@ export function App() {
           lang={lang}
           setLang={setLang}
           onStart={(mode, setup) => setScreen({ kind: 'game', mode, setup, key: Date.now() })}
+          onStartRace={(setup) => setScreen({ kind: 'race', setup, key: Date.now() })}
         />
       )}
       {status.kind === 'ready' && screen.kind === 'game' && (
@@ -89,12 +102,30 @@ export function App() {
               };
               storage.set(todayKey(), JSON.stringify(record));
             }
-            setScreen({ kind: 'result', mode: screen.mode, outcome });
+            setScreen({
+              kind: 'result',
+              summary: { par: outcome.setup.par, seconds: outcome.seconds, route: { kind: 'cities', ids: outcome.route } },
+            });
           }}
         />
       )}
+      {status.kind === 'ready' && screen.kind === 'race' && (
+        <CountryRaceScreen
+          key={screen.key}
+          setup={screen.setup}
+          lang={lang}
+          t={t}
+          onQuit={() => setScreen({ kind: 'home' })}
+          onFinish={(outcome) =>
+            setScreen({
+              kind: 'result',
+              summary: { par: outcome.setup.par, seconds: outcome.seconds, route: { kind: 'countries', codes: outcome.route } },
+            })
+          }
+        />
+      )}
       {status.kind === 'ready' && screen.kind === 'result' && (
-        <Result world={status.world} outcome={screen.outcome} t={t} onHome={() => setScreen({ kind: 'home' })} />
+        <Result world={status.world} summary={screen.summary} t={t} lang={lang} onHome={() => setScreen({ kind: 'home' })} />
       )}
     </div>
   );
@@ -110,14 +141,19 @@ function Home({
   lang,
   setLang,
   onStart,
+  onStartRace,
 }: {
   world: World;
   t: Strings;
   lang: Lang;
   setLang: (l: Lang) => void;
   onStart: (mode: Mode, setup: GameSetup) => void;
+  onStartRace: (setup: CountryRaceSetup) => void;
 }) {
-  const [scope, setScope] = useState<Scope>(() => (storage.get('blitzmap.scope') === 'continent' ? 'continent' : 'country'));
+  const [scope, setScope] = useState<Scope>(() => {
+    const saved = storage.get('blitzmap.scope');
+    return SCOPES.find((s) => s === saved) ?? 'country';
+  });
   const [continent, setContinent] = useState<Continent | 'any'>('any');
   const countries = useMemo(
     () =>
@@ -142,6 +178,11 @@ function Home({
     window.setTimeout(() => {
       const seed = `free-${Date.now()}-${Math.random()}`;
       let setup: GameSetup;
+      if (mode === 'free' && scope === 'countries') {
+        storage.set('blitzmap.scope', scope);
+        onStartRace(generateCountryRace(countryGraph, seed, difficulty));
+        return;
+      }
       if (mode === 'daily') setup = dailySetup;
       else if (scope === 'country') {
         storage.set('blitzmap.scope', scope);
@@ -236,10 +277,12 @@ function Home({
                 <Segmented
                   label={t.scope}
                   value={scope}
-                  options={(['country', 'continent'] as const).map((v) => [v, t.scopes[v]])}
+                  options={SCOPES.map((v) => [v, t.scopes[v]] as const)}
                   onChange={setScope}
                 />
-                {scope === 'country' ? (
+                {scope === 'countries' ? (
+                  <p className="text-sm font-semibold text-ink-soft">{t.race.rules}</p>
+                ) : scope === 'country' ? (
                   <label className="flex flex-col gap-2">
                     <span className="text-xs font-extrabold uppercase tracking-wide text-ink-soft">{t.country}</span>
                     <select
@@ -317,16 +360,33 @@ function Segmented<T extends string>({
   );
 }
 
-function Result({ world, outcome, t, onHome }: { world: World; outcome: GameOutcome; t: Strings; onHome: () => void }) {
+function Result({
+  world,
+  summary,
+  t,
+  lang,
+  onHome,
+}: {
+  world: World;
+  summary: RaceSummary;
+  t: Strings;
+  lang: Lang;
+  onHome: () => void;
+}) {
   const [copied, setCopied] = useState(false);
-  const jumps = outcome.route.length - 1;
-  const score = computeScore(jumps, outcome.setup.par, outcome.seconds);
-  const { label } = golfLabel(jumps, outcome.setup.par);
-  const time = formatTime(outcome.seconds);
+  const { par } = summary;
+  const stops =
+    summary.route.kind === 'cities'
+      ? summary.route.ids.map((id) => ({ key: `${id}`, text: world.db.get(id).name }))
+      : summary.route.codes.map((code) => ({ key: code, text: `${flag(code)} ${countryName(code, lang)}` }));
+  const jumps = stops.length - 1;
+  const score = computeScore(jumps, par, summary.seconds);
+  const { label } = golfLabel(jumps, par);
+  const time = formatTime(summary.seconds);
 
   async function share() {
     try {
-      await navigator.clipboard.writeText(t.shareText(t.golf[label], jumps, outcome.setup.par, time, score));
+      await navigator.clipboard.writeText(t.shareText(t.golf[label], jumps, par, time, score));
       setCopied(true);
     } catch {
       setCopied(false);
@@ -344,7 +404,7 @@ function Result({ world, outcome, t, onHome }: { world: World; outcome: GameOutc
       </div>
       <div className="card grid grid-cols-3 gap-2 p-4 text-center font-display">
         <Big label={t.jumps} value={`${jumps}`} />
-        <Big label={t.par} value={`${outcome.setup.par}`} />
+        <Big label={t.par} value={`${par}`} />
         <Big label={t.time} value={time} />
         <div className="col-span-3 mt-2 border-t-2 border-dashed border-ink/30 pt-3">
           <Big label={t.result.score} value={`${score}`} />
@@ -353,10 +413,10 @@ function Result({ world, outcome, t, onHome }: { world: World; outcome: GameOutc
       <div className="card p-4">
         <h2 className="mb-2 font-display text-lg font-bold">{t.result.route}</h2>
         <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm font-bold">
-          {outcome.route.map((id, i) => (
-            <li key={id} className="flex items-center gap-1">
+          {stops.map((stop, i) => (
+            <li key={stop.key} className="flex items-center gap-1">
               {i > 0 && <span className="text-jump">⚡</span>}
-              <span>{world.db.get(id).name}</span>
+              <span>{stop.text}</span>
             </li>
           ))}
         </ol>
