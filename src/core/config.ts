@@ -43,3 +43,21 @@ export const DAILY = {
   maxPar: 8,
   maxAttempts: 400,
 };
+
+export const COUNTRY = {
+  /** A country is offered in country mode when it has at least this many playable cities. */
+  minCities: 80,
+  /** Small countries measure density with at least this many of their biggest cities. */
+  referenceCities: 60,
+  /**
+   * Start and target are drawn among the country's most populous cities, so players know them:
+   * poolShare of its playable cities, between poolMin and poolMax.
+   */
+  poolShare: 0.05,
+  poolMin: 15,
+  poolMax: 40,
+  /** A pool city closer than this to a bigger pool city is skipped (districts, suburbs). */
+  poolSpacingKm: 15,
+  minPar: 3,
+  maxPar: 6,
+};

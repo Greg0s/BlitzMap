@@ -54,7 +54,16 @@ A rejected input costs nothing but time. Errors are counted for statistics.
 - Start and target drawn among cities of 500,000 inhabitants or more on that continent, with a par between 4 and 8 on normal difficulty.
 - Everyone gets the same route on the same day.
 
-## 8. Difficulty levels
+## 8. Country mode
+
+- The player picks one country. Start, target and every jump must be cities of that country.
+- Validation adds one step between steps 2 and 3 of section 4: among the remaining cities, keep those of the country. If none remain → `out_of_country` (the most populous match is reported). Homonyms are resolved among the country's cities only.
+- **Radius**: density only counts the country's own cities. The reference population is 15,000, lowered for small countries to the population of their 60th biggest city, so that they still have enough reference cities. A border city therefore gets a wider circle than in world mode.
+- **Par**: the breadth-first search only goes through the country's cities.
+- **Offered countries**: those with at least 80 playable cities (74 countries on the current data), listed by name.
+- **Draw**: start and target come from the country's best-known cities: its biggest cities (5% of its playable cities, between 15 and 40), skipping any city within 15 km of a bigger one already kept (districts, suburbs). The par aims for 3 to 6 jumps; small countries can fall back to 2.
+
+## 9. Difficulty levels
 
 | Setting | Easy | Normal | Hard |
 | --- | --- | --- | --- |
@@ -62,7 +71,7 @@ A rejected input costs nothing but time. Errors are counted for statistics.
 | Maximum growth G | 3.0 | 2.5 | 2.0 |
 | Growth time T | 20 s | 30 s | 40 s |
 
-## 9. Open points (product owner to decide)
+## 10. Open points (product owner to decide)
 
 - Jumps over the sea: for now the straight-line distance counts normally.
 - Minimum size of accepted cities: 5,000 inhabitants for now, the same for every difficulty.

@@ -4,7 +4,7 @@ import { CityDb } from '../src/core/cityDb';
 import { DIFFICULTIES, RADIUS } from '../src/core/config';
 import { computePar } from '../src/core/par';
 import { baseRadiusKm } from '../src/core/radius';
-import { dailySeed, generateChallenge } from '../src/core/challenge';
+import { dailySeed, generateChallenge, playableCountries } from '../src/core/challenge';
 import { parseCities, type CitiesFile } from '../src/data/format';
 
 const t0 = performance.now();
@@ -30,4 +30,11 @@ for (let d = 0; d < 7; d++) {
   const t = performance.now();
   const s = generateChallenge(db, { seed: dailySeed(date), difficulty: 'normal', continent: null });
   console.log(`${dailySeed(date)}: ${db.get(s.startId).name} (${db.get(s.startId).country}) → ${db.get(s.targetId).name} (${db.get(s.targetId).country}), par ${s.par}, ${Math.round(performance.now() - t)} ms`);
+}
+
+console.log(`Country mode: ${playableCountries(db).length} playable countries`);
+for (const cc of ['FR', 'DE', 'US', 'JP', 'BE', 'CH', 'IE', 'MA']) {
+  const t = performance.now();
+  const s = generateChallenge(db, { seed: `country-${cc}`, difficulty: 'normal', continent: null, country: cc });
+  console.log(`${cc}: ${db.get(s.startId).name} → ${db.get(s.targetId).name}, par ${s.par}, ${Math.round(performance.now() - t)} ms`);
 }
