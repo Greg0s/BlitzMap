@@ -17,7 +17,7 @@ Numeric values are starting settings, grouped in `src/core/config.ts`, to be tun
   Example: "St-Étienne", "saint etienne" and "Saint-Etienne" all give the key `saintetienne`.
 - A name matches a city if its key equals the key of the city's main name or of one of its alternate names.
 - Normal and hard: no autocomplete, the player must type a full name.
-- Easy: once the typed key has 2 characters or more, up to 5 suggestions are shown: cities inside the current circle, not yet visited and allowed in the game, whose main or alternate name key starts with the typed key. Main-name matches come first, then alternate-name matches (GeoNames alternate names include historical names and transliterations), each most populous first. An alternate-name suggestion shows the matched name and the main name (e.g. "Varsovie · Warszawa"); two suggestions never share a name. Picking one submits that name. Cities outside the circle are never suggested.
+- Easy (typing mode, see section 13 for pick mode): once the typed key has 2 characters or more, up to 5 suggestions are shown: cities inside the current circle, not yet visited and allowed in the game, whose main or alternate name key starts with the typed key. Main-name matches come first, then alternate-name matches (GeoNames alternate names include historical names and transliterations), each most populous first. An alternate-name suggestion shows the matched name and the main name (e.g. "Varsovie · Warszawa"); two suggestions never share a name. Picking one submits that name. Cities outside the circle are never suggested.
 
 ## 3. Jump circle
 
@@ -106,3 +106,19 @@ Aids for when the player is stuck. Each one adds seconds to the race clock, whic
 - **Best city**: the target if it is reachable; otherwise, among the 5 reachable cities closest to the target, the most populous one (a well-known city that gets closer).
 - Radar and First letter cannot be used twice on the same leg. A joker that would do nothing (no use left, game over, hint already shown, no reachable city yet) costs nothing.
 - Same settings for every difficulty, daily challenge included.
+
+## 13. Pick mode
+
+The default way to play (`src/core/pick.ts`). Instead of typing a name, the player picks one of the cities offered at each jump: recognising a city is much easier than recalling one, so the player is never stuck. Typing (sections 2 to 4, jokers in section 12) stays as the expert mode. The setup's `input` field says which mode a race uses (`'type'` when absent).
+
+- **Circle**: fixed at the full-grown radius, `G × r0` (no growth, no time pressure on the circle).
+- **Pool**: unvisited cities of the game inside the circle, at least 30% of the radius away (real jumps, no suburbs; this rule is dropped if it leaves nothing), most populous first, skipping any city closer than 12% of the radius to a bigger pool city, capped at 30 cities.
+- **Best city**: the target when it is in the circle; otherwise the most populous pool city whose gain (how much closer to the target it is than the current city) is at least 75% of the largest gain in the pool.
+- **Decoys**: 3 pool cities whose gain is at least 30% of the radius below the best one: 2 "sideways" (losing at most 30% of the radius) and 1 "backwards" (losing more), each drawn among the 8 best-known of its kind. Missing kinds are filled with other decoys, then with the weakest remaining pool cities.
+- The 4 options are shuffled. The draw is seeded by start, target and the route so far: the same route always gets the same options (daily challenge included).
+- **Picking**: every offered city is a jump (a win on the target). A pick that is not the best city counts as an error and the feedback names the best city and the gain or loss in km. A city that is not offered is refused.
+- **Par**: the jumps made by always picking the best city (at most 30; a draw where this fails is redrawn, and the daily challenge falls back to typing).
+- **Easy**: the offered cities are also shown on the map, without their names.
+- **Score**: same formula as section 6, with the pick par.
+- **Country to country**: options are the unvisited neighbours of the current country (all neighbours if none is left): the best is the one with the fewest jumps to the target, plus up to 3 others drawn from the seed. Par is unchanged (section 9).
+- Settings: `PICK` in `src/core/config.ts`.

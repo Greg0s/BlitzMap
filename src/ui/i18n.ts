@@ -1,4 +1,5 @@
 import type { GolfLabel } from '../core/score';
+import type { InputMode } from '../core/game';
 import type { Continent, DifficultyId, JokerId } from '../core/types';
 
 export type Lang = 'fr' | 'en';
@@ -94,6 +95,19 @@ const fr = {
     noCity: 'Aucune ville dans le cercle pour l’instant : attends qu’il grandisse.',
   },
   suggestions: 'Villes du cercle',
+  inputMode: 'Mode de jeu',
+  inputModes: { pick: 'Choix', type: 'Saisie (expert)' } satisfies Record<InputMode, string>,
+  pickRules:
+    'À chaque saut, choisis une ville parmi quatre. Une seule te rapproche vraiment de l’arrivée : les autres te font faire un détour, qui coûte des sauts.',
+  pick: {
+    prompt: (target: string) => `Quelle ville te rapproche de ${target} ?`,
+    best: (city: string, km: number) => `Bien vu ! ${city} te rapproche de ${km} km.`,
+    closer: (city: string, km: number, best: string) => `${city} : +${km} km seulement. Le meilleur choix était ${best}.`,
+    away: (city: string, km: number, best: string) => `Détour : ${city} t’éloigne de ${km} km. Le meilleur choix était ${best}.`,
+    racePrompt: (target: string) => `Quel pays voisin te rapproche de ${target} ?`,
+    raceBest: (country: string) => `Bien vu ! ${country} est sur le chemin le plus court.`,
+    raceDetour: (country: string, best: string) => `Détour par ${country}. Le plus court passait par ${best}.`,
+  },
 };
 
 export type Strings = typeof fr;
@@ -181,6 +195,19 @@ const en: Strings = {
     noCity: 'No city inside the circle yet: wait for it to grow.',
   },
   suggestions: 'Cities inside the circle',
+  inputMode: 'Game mode',
+  inputModes: { pick: 'Choice', type: 'Typing (expert)' },
+  pickRules:
+    'At each jump, pick one city out of four. Only one really gets you closer to the target: the others make you take a detour, which costs jumps.',
+  pick: {
+    prompt: (target) => `Which city gets you closer to ${target}?`,
+    best: (city, km) => `Nice! ${city} gets you ${km} km closer.`,
+    closer: (city, km, best) => `${city}: only ${km} km closer. The best pick was ${best}.`,
+    away: (city, km, best) => `Detour: ${city} takes you ${km} km farther. The best pick was ${best}.`,
+    racePrompt: (target) => `Which neighbouring country gets you closer to ${target}?`,
+    raceBest: (country) => `Nice! ${country} is on the shortest route.`,
+    raceDetour: (country, best) => `Detour through ${country}. The shortest route went through ${best}.`,
+  },
 };
 
 export const STRINGS: Record<Lang, Strings> = { fr, en };

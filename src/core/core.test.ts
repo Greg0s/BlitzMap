@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateChallenge, playableCountries } from './challenge';
-import { COUNTRY, COUNTRY_RACE, DIFFICULTIES, JOKERS, RADIUS } from './config';
+import { COUNTRY, COUNTRY_RACE, DIFFICULTIES, JOKERS, PICK, RADIUS } from './config';
 import { CountryGraph, generateCountryRace, newCountryRace, submitCountry, type Country } from './countryRace';
 import { makeDb, refBand } from './fixtures';
 import { currentRadiusKm, elapsedSeconds, jumpCount, newGame, submit } from './game';
@@ -9,6 +9,7 @@ import { distanceKm } from './geo';
 import { normalizeName } from './normalize';
 import { suggestCities } from './suggest';
 import { computePar } from './par';
+import { countryPickOptions, pick, pickCountry, pickOptions, pickPar, pickRadiusKm } from './pick';
 import { baseRadiusKm, radiusAtKm } from './radius';
 import { hashString, mulberry32 } from './random';
 import { computeScore, golfLabel } from './score';
@@ -431,5 +432,114 @@ describe('autocomplete', () => {
   it('skips visited cities', () => {
     const moved = submit(db, game('easy'), 'Warka', 0).state;
     expect(suggestCities(db, moved, 'war', 0).map((s) => s.label)).toEqual(['Warszawa', 'Warsus']);
+  });
+});
+
+describe('pick mode', () => {
+  // Dense band of reference cities: every base radius is 40 km, so the pick circle is 2.5 × 40 = 100 km.
+  const cities = [
+    { name: 'Start', lat: 0, lon: 0, population: 6_000 },
+    { name: 'Goal', lat: 0, lon: 3, population: 50_000 }, // ~333 km east
+    { name: 'East', lat: 0, lon: 0.8, population: 500_000 }, // ~89 km closer: the best known move
+    { name: 'North', lat: 0.8, lon: 0, population: 400_000 }, // sideways
+    { name: 'South', lat: -0.7, lon: 0.1, population: 300_000 }, // sideways
+    { name: 'West', lat: 0, lon: -0.8, population: 200_000 }, // backwards
+    { name: 'Abroad', lat: 0.5, lon: 0.5, population: 1_000_000, country: 'YY' },
+    { name: 'Suburb', lat: 0, lon: 0.1, population: 900_000 }, // too close to be a real jump
+  ];
+  const db = makeDb([...cities, ...refBand(-2, 4)]);
+  const setup = { startId: 0, targetId: 1, par: 4, difficulty: 'normal' as const, input: 'pick' as const };
+  const id = (name: string) => db.findByName(name)[0]!.id;
+
+  it('uses the full-grown circle', () => {
+    expect(pickRadiusKm(db, setup, 0)).toBeCloseTo(RADIUS.minKm * normal.growthMax);
+  });
+
+  it('offers a well-known best city and clearly worse decoys, deterministic for a route', () => {
+    const g = newGame(setup, 0);
+    const options = pickOptions(db, g);
+    expect(options).toHaveLength(PICK.options);
+    expect(options.filter((o) => o.best).map((o) => o.city.name)).toEqual(['East']);
+    expect(pickOptions(db, g)).toEqual(options);
+    const radius = pickRadiusKm(db, setup, 0);
+    const best = options.find((o) => o.best)!;
+    for (const o of options) {
+      const d = distanceKm(0, 0, o.city.lat, o.city.lon);
+      expect(d).toBeLessThanOrEqual(radius);
+      expect(d).toBeGreaterThanOrEqual(PICK.minJumpShare * radius);
+      if (!o.best) expect(o.gainKm).toBeLessThanOrEqual(best.gainKm - PICK.decoyGapShare * radius);
+    }
+    expect(options.map((o) => o.city.name)).not.toContain('Suburb');
+  });
+
+  it('offers the target as the best city once it is in the circle', () => {
+    const g = newGame({ ...setup, startId: id('Ref86') }, 0); // lon 2.3, ~78 km from Goal
+    const best = pickOptions(db, g).find((o) => o.best);
+    expect(best?.city.name).toBe('Goal');
+  });
+
+  it('only offers cities of the game\'s country', () => {
+    const world = pickOptions(db, newGame(setup, 0)).map((o) => o.city.name);
+    const country = pickOptions(db, newGame({ ...setup, country: 'XX' }, 0)).map((o) => o.city.name);
+    expect(country).not.toContain('Abroad');
+    expect(world.length).toBe(PICK.options);
+  });
+
+  it('jumps on every pick, counts a decoy as an error and refuses cities not offered', () => {
+    const g = newGame(setup, 0);
+    const options = pickOptions(db, g);
+    const decoy = options.find((o) => !o.best)!;
+    const bad = pick(db, g, decoy.city.id, 1000);
+    expect(bad.result).toMatchObject({ kind: 'jump', city: decoy.city, best: db.get(id('East')) });
+    expect(bad.state.errors).toBe(1);
+    expect(jumpCount(bad.state)).toBe(1);
+    const good = pick(db, g, id('East'), 1000);
+    expect(good.state.errors).toBe(0);
+    expect(good.state.route).toEqual([0, id('East')]);
+    expect(pick(db, g, id('Suburb'), 1000).result.kind).toBe('invalid');
+  });
+
+  it('sets the par by always picking the best city', () => {
+    const par = pickPar(db, setup);
+    expect(par).not.toBeNull();
+    let g = newGame(setup, 0);
+    for (let i = 0; i < par!; i++) g = pick(db, g, pickOptions(db, g).find((o) => o.best)!.city.id, i).state;
+    expect(g.finishedAtMs).not.toBeNull();
+    expect(g.route.at(-1)).toBe(1);
+  });
+
+  describe('country to country', () => {
+    const country = (code: string, land: string[]): Country => ({ code, names: [code], lat: 0, lon: 0, areaKm2: 100_000, land, sea: {} });
+    // AA borders BB, EE, FF, GG and HH; only BB leads on to the target DD.
+    const graph = new CountryGraph([
+      country('AA', ['BB', 'EE', 'FF', 'GG', 'HH']),
+      country('BB', ['AA', 'CC']),
+      country('CC', ['BB', 'DD']),
+      country('DD', ['CC']),
+      country('EE', ['AA']),
+      country('FF', ['AA']),
+      country('GG', ['AA']),
+      country('HH', ['AA']),
+    ]);
+    const race = { start: 'AA', target: 'DD', par: 3, difficulty: 'normal' as const, input: 'pick' as const };
+
+    it('offers neighbours only, with the one on a shortest path as best', () => {
+      const options = countryPickOptions(graph, newCountryRace(race, 0));
+      expect(options).toHaveLength(PICK.options);
+      expect(options.filter((o) => o.best).map((o) => o.code)).toEqual(['BB']);
+      for (const o of options) expect(graph.link('AA', o.code)).not.toBeNull();
+    });
+
+    it('moves on every pick, counts detours as errors and wins on the target', () => {
+      let g = newCountryRace(race, 0);
+      const detour = pickCountry(graph, g, countryPickOptions(graph, g).find((o) => !o.best)!.code, 0);
+      expect(detour.state.errors).toBe(1);
+      expect(pickCountry(graph, g, 'CC', 0).result.kind).toBe('invalid');
+      for (const code of ['BB', 'CC']) g = pickCountry(graph, g, code, 0).state;
+      const win = pickCountry(graph, g, 'DD', 5000);
+      expect(win.result).toMatchObject({ kind: 'win', code: 'DD', best: 'DD' });
+      expect(win.state.finishedAtMs).toBe(5000);
+      expect(win.state.errors).toBe(0);
+    });
   });
 });

@@ -7,6 +7,7 @@ import {
   type CountryRaceSetup,
   type CountryRaceState,
 } from '../core/countryRace';
+import { countryPickOptions, pickCountry } from '../core/pick';
 import { countryGraph, flag } from './countries';
 import { CountryMap } from './CountryMap';
 import { countryName, formatTime, type Lang, type Strings } from './i18n';
@@ -48,6 +49,23 @@ export function CountryRaceScreen({ setup, lang, t, onFinish, onQuit }: Props) {
   const target = graph.get(setup.target);
   const here = currentCountry(game);
   const seconds = ((game.finishedAtMs ?? now) - game.startedAtMs) / 1000;
+  const picking = setup.input === 'pick';
+  const options = useMemo(() => (picking ? countryPickOptions(graph, game) : []), [picking, graph, game]);
+
+  function onPick(code: string) {
+    const at = Date.now();
+    const { state, result } = pickCountry(graph, game, code, at);
+    if (result.kind === 'invalid') return;
+    setGame(state);
+    setFeedback(
+      result.best === result.code
+        ? { tone: 'ok', text: t.pick.raceBest(name(result.code)) }
+        : { tone: 'error', text: t.pick.raceDetour(name(result.code), name(result.best)) },
+    );
+    if (result.kind === 'win') {
+      onFinish({ setup, route: state.route, seconds: (at - state.startedAtMs) / 1000, errors: state.errors });
+    }
+  }
 
   // Development hook used by end-to-end tests: a neighbour on a shortest path to the target.
   useEffect(() => {
@@ -57,6 +75,10 @@ export function CountryRaceScreen({ setup, lang, t, onFinish, onQuit }: Props) {
         const visited = new Set(game.route);
         const options = graph.neighbours(here).filter((c) => !visited.has(c));
         const best = options.sort((a, b) => (graph.distance(a, setup.target) ?? 99) - (graph.distance(b, setup.target) ?? 99))[0];
+        return best ? countryName(best, lang) : null;
+      },
+      best: () => {
+        const best = countryPickOptions(graph, game).find((o) => o.best)?.code;
         return best ? countryName(best, lang) : null;
       },
     };
@@ -125,24 +147,44 @@ export function CountryRaceScreen({ setup, lang, t, onFinish, onQuit }: Props) {
             {feedback.text}
           </div>
         )}
-        <div className="flex gap-2">
-          <input
-            ref={inputRef}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={t.race.placeholder}
-            aria-label={t.race.placeholder}
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="words"
-            spellCheck={false}
-            enterKeyHint="go"
-            className="min-w-0 flex-1 rounded-2xl border-[3px] border-ink bg-white px-4 py-3 text-lg font-bold outline-none focus:ring-4 focus:ring-lilac"
-          />
-          <button type="submit" className="btn bg-primary">
-            {t.jump}
-          </button>
-        </div>
+        {picking ? (
+          <>
+            <p className="font-display text-base font-bold">{t.pick.racePrompt(name(target.code))}</p>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label={t.pick.racePrompt(name(target.code))}>
+              {options.map((o) => (
+                <button
+                  key={o.code}
+                  type="button"
+                  onClick={() => onPick(o.code)}
+                  data-testid="pick-option"
+                  className="btn flex min-h-14 items-center justify-center gap-1.5 bg-white px-2 py-2 text-base leading-tight"
+                >
+                  <span>{flag(o.code)}</span>
+                  <span className="truncate">{name(o.code)}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="flex gap-2">
+            <input
+              ref={inputRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={t.race.placeholder}
+              aria-label={t.race.placeholder}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="words"
+              spellCheck={false}
+              enterKeyHint="go"
+              className="min-w-0 flex-1 rounded-2xl border-[3px] border-ink bg-white px-4 py-3 text-lg font-bold outline-none focus:ring-4 focus:ring-lilac"
+            />
+            <button type="submit" className="btn bg-primary">
+              {t.jump}
+            </button>
+          </div>
+        )}
         <button type="button" onClick={onQuit} className="self-start text-sm font-bold text-ink-soft underline">
           {t.giveUp}
         </button>
