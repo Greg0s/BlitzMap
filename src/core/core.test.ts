@@ -7,6 +7,7 @@ import { currentRadiusKm, elapsedSeconds, jumpCount, newGame, submit } from './g
 import { bestCity, canUseJoker, firstLetter, jokersLeft, playJoker, radarCities, reachableCities } from './jokers';
 import { distanceKm } from './geo';
 import { normalizeName } from './normalize';
+import { suggestCities } from './suggest';
 import { computePar } from './par';
 import { baseRadiusKm, radiusAtKm } from './radius';
 import { hashString, mulberry32 } from './random';
@@ -401,5 +402,34 @@ describe('jokers', () => {
     ]);
     const g = newGame({ startId: 0, targetId: two.findByName('T')[0]!.id, par: 3, difficulty: 'normal', country: 'XX' }, 0);
     expect(reachableCities(two, g, 0).some((c) => c.country === 'YY')).toBe(false);
+  });
+});
+
+describe('autocomplete', () => {
+  const db = makeDb([
+    { name: 'Start', lat: 0, lon: 0 },
+    ...refBand(-3, 3),
+    { name: 'Warszawa', lat: 0, lon: 0.2, population: 1_700_000, altNames: ['Varsovie', 'Warsaw'] },
+    { name: 'Warka', lat: 0, lon: 0.1, population: 12_000 },
+    { name: 'Ris', lat: 0, lon: 0.15, population: 25_000, altNames: ['Warsus'] },
+    { name: 'Wartburg', lat: 0, lon: 9, population: 50_000 },
+    { name: 'Goal', lat: 0, lon: 5 },
+  ]);
+  const game = (difficulty: 'easy' | 'normal') =>
+    newGame({ startId: 0, targetId: db.findByName('Goal')[0]!.id, par: 3, difficulty }, 0);
+
+  it('suggests cities inside the circle only, main names first, most populous first, in easy only', () => {
+    expect(suggestCities(db, game('easy'), 'war', 0).map((s) => s.label)).toEqual(['Warszawa', 'Warka', 'Warsus']);
+    expect(suggestCities(db, game('normal'), 'war', 0)).toEqual([]);
+  });
+
+  it('matches alternate names and waits for enough letters', () => {
+    expect(suggestCities(db, game('easy'), 'Vars', 0)).toMatchObject([{ label: 'Varsovie', viaAltName: true, city: { name: 'Warszawa' } }]);
+    expect(suggestCities(db, game('easy'), 'w', 0)).toEqual([]);
+  });
+
+  it('skips visited cities', () => {
+    const moved = submit(db, game('easy'), 'Warka', 0).state;
+    expect(suggestCities(db, moved, 'war', 0).map((s) => s.label)).toEqual(['Warszawa', 'Warsus']);
   });
 });

@@ -16,7 +16,8 @@ Numeric values are starting settings, grouped in `src/core/config.ts`, to be tun
 - Normalization: lowercase, accents removed, `st`/`ste` at the start of a word read as `saint`/`sainte`, then every non-alphanumeric character removed.
   Example: "St-Étienne", "saint etienne" and "Saint-Etienne" all give the key `saintetienne`.
 - A name matches a city if its key equals the key of the city's main name or of one of its alternate names.
-- No autocomplete: the player must type a full name.
+- Normal and hard: no autocomplete, the player must type a full name.
+- Easy: once the typed key has 2 characters or more, up to 5 suggestions are shown: cities inside the current circle, not yet visited and allowed in the game, whose main or alternate name key starts with the typed key. Main-name matches come first, then alternate-name matches (GeoNames alternate names include historical names and transliterations), each most populous first. An alternate-name suggestion shows the matched name and the main name (e.g. "Varsovie · Warszawa"); two suggestions never share a name. Picking one submits that name. Cities outside the circle are never suggested.
 
 ## 3. Jump circle
 
@@ -83,6 +84,7 @@ A separate race with no circle: the player goes from a start country to a target
 | Base radius factor | 1.4 | 1.0 | 0.75 |
 | Maximum growth G | 3.0 | 2.5 | 2.0 |
 | Growth time T | 20 s | 30 s | 40 s |
+| Autocomplete (section 2) | yes | no | no |
 
 ## 11. Open points (product owner to decide)
 

@@ -8,12 +8,14 @@ export interface Difficulty {
   growthMax: number;
   /** Seconds for the circle to reach its maximum size. */
   growthSeconds: number;
+  /** Suggests names of cities inside the circle while typing. */
+  autocomplete: boolean;
 }
 
 export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
-  easy: { id: 'easy', radiusFactor: 1.4, growthMax: 3, growthSeconds: 20 },
-  normal: { id: 'normal', radiusFactor: 1, growthMax: 2.5, growthSeconds: 30 },
-  hard: { id: 'hard', radiusFactor: 0.75, growthMax: 2, growthSeconds: 40 },
+  easy: { id: 'easy', radiusFactor: 1.4, growthMax: 3, growthSeconds: 20, autocomplete: true },
+  normal: { id: 'normal', radiusFactor: 1, growthMax: 2.5, growthSeconds: 30, autocomplete: false },
+  hard: { id: 'hard', radiusFactor: 0.75, growthMax: 2, growthSeconds: 40, autocomplete: false },
 };
 
 export const RADIUS = {
@@ -81,4 +83,10 @@ export const JOKERS = {
   radarMaxDots: 60,
   /** The best city is the most populous of the reachable cities closest to the target. */
   bestCandidates: 5,
+};
+
+export const AUTOCOMPLETE = {
+  /** Suggestions appear once the typed name has this many letters (after normalization). */
+  minChars: 2,
+  maxSuggestions: 5,
 };
