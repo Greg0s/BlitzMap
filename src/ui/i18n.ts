@@ -4,7 +4,7 @@ import type { Continent, DifficultyId } from '../core/types';
 export type Lang = 'fr' | 'en';
 
 const fr = {
-  tagline: 'La course géographique, d’éclair en éclair',
+  tagline: 'Une course géographique, mille chemins.',
   daily: 'Défi du jour',
   dailyDone: (score: number) => `Fait aujourd’hui · ${score} pts`,
   freePlay: 'Partie libre',
@@ -65,7 +65,7 @@ const fr = {
 export type Strings = typeof fr;
 
 const en: Strings = {
-  tagline: 'The geography race, one lightning hop at a time',
+  tagline: 'One geography race, a thousand routes.',
   daily: 'Daily challenge',
   dailyDone: (score: number) => `Done today · ${score} pts`,
   freePlay: 'Free play',
