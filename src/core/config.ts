@@ -62,6 +62,16 @@ export const COUNTRY = {
   maxPar: 6,
 };
 
+export const COUNTRY_RACE = {
+  /** Two countries without a land border are neighbours when their coasts are this close. */
+  maxSeaKm: 300,
+  /** Start and target countries are at least this big, so they are well known. */
+  minAreaKm2: 20_000,
+  /** Par range of the drawn race, by difficulty. */
+  par: { easy: [2, 3], normal: [3, 5], hard: [5, 8] } as Record<DifficultyId, [number, number]>,
+  maxAttempts: 500,
+};
+
 export const JOKERS = {
   /** Uses of each joker per game. */
   uses: { radar: 3, letter: 3, jump: 1 } satisfies Record<JokerId, number>,

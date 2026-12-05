@@ -45,7 +45,7 @@ A rejected input costs nothing but time. Errors are counted for statistics.
 ## 6. Score
 
 - Score = `max(0, 1000 + 150 × (par − jumps))` + time bonus `max(0, 500 − 2 × seconds)`.
-- `seconds` is the race clock: real time plus the seconds added by jokers (section 11).
+- `seconds` is the race clock: real time plus the seconds added by jokers (section 12).
 - Golf-style label: "Albatross" (par − 3 or better), "Eagle" (−2), "Birdie" (−1), "Par", "Bogey" (+1), "Double bogey" (+2), then "Over par".
 
 ## 7. Daily challenge
@@ -64,7 +64,19 @@ A rejected input costs nothing but time. Errors are counted for statistics.
 - **Offered countries**: those with at least 80 playable cities (74 countries on the current data), listed by name.
 - **Draw**: start and target come from the country's best-known cities: its biggest cities (5% of its playable cities, between 15 and 40), skipping any city within 15 km of a bigger one already kept (districts, suburbs). The par aims for 3 to 6 jumps; small countries can fall back to 2.
 
-## 9. Difficulty levels
+## 9. Country to country
+
+A separate race with no circle: the player goes from a start country to a target country by typing neighbouring countries (`src/core/countryRace.ts`).
+
+- **Graph** (`src/data/countries.json`, built by `npm run data:countries` from Natural Earth 1:50m): two countries are neighbours when they share a land border, or when their coasts are at most 300 km apart (sea crossing, e.g. France–United Kingdom, Japan–South Korea).
+- **Overseas parts**: a part of a country more than 1,000 km from the rest of its territory (by a chain of parts) is left out of the links. French Guiana or Réunion do not make France a neighbour of Brazil or Mauritius.
+- **Names**: English and French names, plus common aliases (USA, Angleterre, Hollande, RDC…). Matching uses the same normalization as city names.
+- **Validation**, in order: unknown name → `unknown`; every matching country already visited → `visited`; no matching country linked to the current one → `not_neighbour`; otherwise jump (by land or sea). A homonym ("Congo") resolves to the target if it is linked, else to the first linked match.
+- **Par**: fewest jumps from start to target (breadth-first search).
+- **Draw**: start and target among countries of at least 20,000 km² that have a neighbour, with a par of 2–3 (easy), 3–5 (normal) or 5–8 (hard). Countries out of reach (New Zealand) never come up.
+- **Score**: same formula as city races (section 6).
+
+## 10. Difficulty levels
 
 | Setting | Easy | Normal | Hard |
 | --- | --- | --- | --- |
@@ -72,13 +84,13 @@ A rejected input costs nothing but time. Errors are counted for statistics.
 | Maximum growth G | 3.0 | 2.5 | 2.0 |
 | Growth time T | 20 s | 30 s | 40 s |
 
-## 10. Open points (product owner to decide)
+## 11. Open points (product owner to decide)
 
 - Jumps over the sea: for now the straight-line distance counts normally.
 - Minimum size of accepted cities: 5,000 inhabitants for now, the same for every difficulty.
 - The par assumes the radius reached at mid-growth: to be confirmed by playing.
 
-## 11. Jokers
+## 12. Jokers
 
 Aids for when the player is stuck. Each one adds seconds to the race clock, which lowers the time bonus.
 
