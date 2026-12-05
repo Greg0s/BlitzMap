@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { generateChallenge, playableCountries } from './challenge';
-import { COUNTRY, DIFFICULTIES, RADIUS } from './config';
+import { COUNTRY, DIFFICULTIES, JOKERS, RADIUS } from './config';
 import { makeDb, refBand } from './fixtures';
-import { currentRadiusKm, jumpCount, newGame, submit } from './game';
+import { currentRadiusKm, elapsedSeconds, jumpCount, newGame, submit } from './game';
+import { bestCity, canUseJoker, firstLetter, jokersLeft, playJoker, radarCities, reachableCities } from './jokers';
 import { distanceKm } from './geo';
 import { normalizeName } from './normalize';
 import { computePar } from './par';
@@ -247,5 +248,89 @@ describe('country mode', () => {
     const many = Array.from({ length: COUNTRY.minCities }, (_, i) => ({ name: `A${i}`, lat: 0, lon: i * 0.01, country: 'AA' }));
     const few = [{ name: 'B0', lat: 1, lon: 1, country: 'BB' }];
     expect(playableCountries(makeDb([...many, ...few]))).toEqual([{ country: 'AA', cities: COUNTRY.minCities }]);
+  });
+});
+
+describe('jokers', () => {
+  // On `line`, C0 has a 667 km base radius (12 steps of 55.6 km): C1 to C12 are reachable at the start.
+  const db = makeDb(line);
+  const id = (name: string) => db.findByName(name)[0]!.id;
+  const start = (from = 'C0', to = 'C40') =>
+    newGame({ startId: id(from), targetId: id(to), par: 3, difficulty: 'normal' }, 0);
+
+  it('lists unvisited cities in the circle, most populous first', () => {
+    const names = reachableCities(db, start(), 0).map((c) => c.name);
+    expect(names).toHaveLength(12);
+    expect(names).not.toContain('C0');
+    expect(names).not.toContain('C13');
+  });
+
+  it('picks the target when it is in range, else a big city among those closest to the target', () => {
+    expect(bestCity(db, start(), 0)?.name).toBe('C12');
+    // Big is among the 5 reachable cities closest to C40 (C11, C10, Big, C9, C8) and the most populous.
+    const withBig = makeDb([...line, { name: 'Big', lat: 0, lon: 4.9, population: 900_000 }]);
+    const g = newGame({ startId: 0, targetId: 40, par: 3, difficulty: 'normal' }, 0);
+    expect(bestCity(withBig, g, 0)?.name).toBe('Big');
+    expect(bestCity(db, start('C35'), 0)?.name).toBe('C40');
+  });
+
+  it('shows radar dots for the current leg only, for a time cost', () => {
+    let g = start();
+    expect(radarCities(db, g, 0)).toEqual([]);
+    const used = playJoker(db, g, 'radar', 1000);
+    expect(used.result.kind).toBe('radar');
+    g = used.state;
+    expect(g.penaltySeconds).toBe(JOKERS.costSeconds.radar);
+    expect(radarCities(db, g, 1000)).toHaveLength(12);
+    expect(canUseJoker(g, 'radar')).toBe(false);
+    expect(playJoker(db, g, 'radar', 1000).result.kind).toBe('unavailable');
+    g = submit(db, g, 'C5', 2000).state;
+    expect(radarCities(db, g, 2000)).toEqual([]);
+    expect(canUseJoker(g, 'radar')).toBe(true);
+    expect(jokersLeft(g, 'radar')).toBe(JOKERS.uses.radar - 1);
+  });
+
+  it('gives the first letter of the best city', () => {
+    const { state, result } = playJoker(db, start(), 'letter', 0);
+    expect(result).toMatchObject({ kind: 'letter', letter: 'C', city: { name: 'C12' } });
+    expect(state.jokers).toEqual([{ id: 'letter', leg: 1, cityId: id('C12') }]);
+    expect(state.penaltySeconds).toBe(JOKERS.costSeconds.letter);
+    expect(firstLetter(' évreux')).toBe('É');
+  });
+
+  it('jumps to the best city, counting the jump and the time cost', () => {
+    const { state, result } = playJoker(db, start(), 'jump', 0);
+    expect(result).toMatchObject({ kind: 'jump', city: { name: 'C12' } });
+    expect(jumpCount(state)).toBe(1);
+    expect(state.legStartedAtMs).toBe(0);
+    expect(elapsedSeconds(state, 5000)).toBe(5 + JOKERS.costSeconds.jump);
+    expect(jokersLeft(state, 'jump')).toBe(JOKERS.uses.jump - 1);
+    const win = playJoker(db, start('C35'), 'jump', 0);
+    expect(win.result.kind).toBe('win');
+    expect(win.state.finishedAtMs).toBe(0);
+  });
+
+  it('charges nothing when no city is in the circle or no use is left', () => {
+    const sparse = makeDb([
+      { name: 'A', lat: 0, lon: 0 },
+      { name: 'B', lat: 0, lon: 100 },
+    ]);
+    const g = newGame({ startId: 0, targetId: 1, par: 9, difficulty: 'normal' }, 0);
+    const { state, result } = playJoker(sparse, g, 'letter', 0);
+    expect(result.kind).toBe('no_city');
+    expect(state).toBe(g);
+    const used = playJoker(db, start(), 'jump', 0).state;
+    expect(playJoker(db, used, 'jump', 0)).toMatchObject({ state: used, result: { kind: 'unavailable' } });
+  });
+
+  it('only offers cities of the game\'s country', () => {
+    const two = makeDb([
+      { name: 'S', lat: 0, lon: 0 },
+      ...refBand(-3, 3),
+      { name: 'Foreign', lat: 0, lon: 0.2, country: 'YY', population: 5_000_000 },
+      { name: 'T', lat: 0, lon: 2 },
+    ]);
+    const g = newGame({ startId: 0, targetId: two.findByName('T')[0]!.id, par: 3, difficulty: 'normal', country: 'XX' }, 0);
+    expect(reachableCities(two, g, 0).some((c) => c.country === 'YY')).toBe(false);
   });
 });

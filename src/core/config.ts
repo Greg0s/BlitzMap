@@ -1,4 +1,4 @@
-import type { DifficultyId } from './types';
+import type { DifficultyId, JokerId } from './types';
 
 export interface Difficulty {
   id: DifficultyId;
@@ -60,4 +60,15 @@ export const COUNTRY = {
   poolSpacingKm: 15,
   minPar: 3,
   maxPar: 6,
+};
+
+export const JOKERS = {
+  /** Uses of each joker per game. */
+  uses: { radar: 3, letter: 3, jump: 1 } satisfies Record<JokerId, number>,
+  /** Seconds added to the clock for each use. */
+  costSeconds: { radar: 10, letter: 20, jump: 45 } satisfies Record<JokerId, number>,
+  /** The radar shows at most this many cities, the most populous first. */
+  radarMaxDots: 60,
+  /** The best city is the most populous of the reachable cities closest to the target. */
+  bestCandidates: 5,
 };

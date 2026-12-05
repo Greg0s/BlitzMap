@@ -9,11 +9,13 @@ interface Props {
   target: City;
   radiusKm: number;
   frameRadiusKm: number;
+  /** Radar joker: unnamed cities inside the circle. */
+  hints?: City[];
   /** Called when WebGL is not available, so the caller can fall back to the 2D map. */
   onUnsupported: () => void;
 }
 
-export function DioramaView({ world, route, target, radiusKm, frameRadiusKm, onUnsupported }: Props) {
+export function DioramaView({ world, route, target, radiusKm, frameRadiusKm, hints = [], onUnsupported }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const labels = useRef<HTMLDivElement>(null);
   const scene = useRef<Diorama | null>(null);
@@ -39,6 +41,10 @@ export function DioramaView({ world, route, target, radiusKm, frameRadiusKm, onU
   useEffect(() => {
     scene.current?.setRadius(radiusKm);
   }, [radiusKm]);
+
+  useEffect(() => {
+    scene.current?.setHints(hints);
+  }, [hints]);
 
   return (
     <div className="absolute inset-0" data-testid="diorama">

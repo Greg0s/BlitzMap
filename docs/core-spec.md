@@ -45,6 +45,7 @@ A rejected input costs nothing but time. Errors are counted for statistics.
 ## 6. Score
 
 - Score = `max(0, 1000 + 150 × (par − jumps))` + time bonus `max(0, 500 − 2 × seconds)`.
+- `seconds` is the race clock: real time plus the seconds added by jokers (section 11).
 - Golf-style label: "Albatross" (par − 3 or better), "Eagle" (−2), "Birdie" (−1), "Par", "Bogey" (+1), "Double bogey" (+2), then "Over par".
 
 ## 7. Daily challenge
@@ -76,3 +77,18 @@ A rejected input costs nothing but time. Errors are counted for statistics.
 - Jumps over the sea: for now the straight-line distance counts normally.
 - Minimum size of accepted cities: 5,000 inhabitants for now, the same for every difficulty.
 - The par assumes the radius reached at mid-growth: to be confirmed by playing.
+
+## 11. Jokers
+
+Aids for when the player is stuck. Each one adds seconds to the race clock, which lowers the time bonus.
+
+| Joker | Effect | Cost | Uses per game |
+| --- | --- | --- | --- |
+| Radar | Shows the cities inside the circle as unnamed dots, until the next jump | +10 s | 3 |
+| First letter | Gives the first letter of the best city, until the next jump | +20 s | 3 |
+| Auto-jump | Jumps to the best city; it counts as a jump | +45 s | 1 |
+
+- **Reachable cities**: cities inside the current circle, not yet visited, and allowed in the game (the country's cities in country mode). The radar shows at most the 60 most populous ones; the dots follow the circle as it grows.
+- **Best city**: the target if it is reachable; otherwise, among the 5 reachable cities closest to the target, the most populous one (a well-known city that gets closer).
+- Radar and First letter cannot be used twice on the same leg. A joker that would do nothing (no use left, game over, hint already shown, no reachable city yet) costs nothing.
+- Same settings for every difficulty, daily challenge included.
