@@ -1,10 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DIFFICULTIES } from '../core/config';
-import { currentCityId, currentRadiusKm, jumpCount, newGame, submit, type GameSetup, type GameState, type SubmitResult } from '../core/game';
-import { distanceKm } from '../core/geo';
+import { currentCityId, currentRadiusKm, elapsedSeconds, jumpCount, newGame, submit, type GameSetup, type GameState, type SubmitResult } from '../core/game';
+import { bestCity, playJoker, radarCities, type JokerResult } from '../core/jokers';
 import { baseRadiusKm } from '../core/radius';
 import { countryName, formatTime, storage, type Lang, type Strings } from './i18n';
+import { JokerBar } from './JokerBar';
 import { MapView } from './MapView';
+import type { JokerId } from '../core/types';
 import type { World } from './useWorld';
 
 const DioramaView = lazy(() => import('./three/DioramaView').then((m) => ({ default: m.DioramaView })));
@@ -47,6 +49,22 @@ function feedbackFor(result: SubmitResult, input: string, lang: Lang, t: Strings
   }
 }
 
+function jokerFeedback(result: JokerResult, radarCount: number, lang: Lang, t: Strings): Feedback {
+  switch (result.kind) {
+    case 'unavailable':
+      return null;
+    case 'no_city':
+      return { tone: 'error', text: t.jokers.noCity };
+    case 'radar':
+      return { tone: 'ok', text: t.jokers.radar(radarCount) };
+    case 'letter':
+      return { tone: 'ok', text: t.jokers.letter(result.letter) };
+    case 'jump':
+    case 'win':
+      return { tone: 'ok', text: t.jokers.jump(result.city.name, countryName(result.city.country, lang)) };
+  }
+}
+
 export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
   const { db } = world;
   const [game, setGame] = useState<GameState>(() => newGame(setup, Date.now()));
@@ -75,24 +93,30 @@ export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
   const current = db.get(currentCityId(game));
   const radiusKm = currentRadiusKm(db, game, now);
   const frameRadiusKm = baseRadiusKm(db, current, difficulty, setup.country ?? null) * difficulty.growthMax;
-  const seconds = ((game.finishedAtMs ?? now) - game.startedAtMs) / 1000;
+  const seconds = elapsedSeconds(game, now);
+  const hints = useMemo(() => radarCities(db, game, now), [db, game, now]);
   const growth = Math.min(1, (now - game.legStartedAtMs) / 1000 / difficulty.growthSeconds);
 
   // Development hook used by end-to-end tests: a valid city name that gets closer to the target.
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     (window as unknown as Record<string, unknown>).__blitzmap = {
-      hint: () => {
-        const r = currentRadiusKm(db, game, Date.now());
-        const visited = new Set(game.route);
-        const options = db.within(current.lat, current.lon, r).filter((c) => !visited.has(c.id) && (!setup.country || c.country === setup.country));
-        const best = options.sort(
-          (a, b) => distanceKm(a.lat, a.lon, target.lat, target.lon) - distanceKm(b.lat, b.lon, target.lat, target.lon),
-        )[0];
-        return best?.name ?? null;
-      },
+      hint: () => bestCity(db, game, Date.now())?.name ?? null,
     };
-  }, [db, game, current, target, setup.country]);
+  }, [db, game]);
+
+  function finish(state: GameState, at: number) {
+    onFinish({ setup, route: state.route, seconds: elapsedSeconds(state, at), errors: state.errors });
+  }
+
+  function onJoker(id: JokerId) {
+    const at = Date.now();
+    const { state, result } = playJoker(db, game, id, at);
+    setGame(state);
+    setFeedback(jokerFeedback(result, radarCities(db, state, at).length, lang, t));
+    inputRef.current?.focus();
+    if (result.kind === 'win') finish(state, at);
+  }
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -101,9 +125,7 @@ export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
     setGame(state);
     setFeedback(feedbackFor(result, input, lang, t));
     if (result.kind === 'jump' || result.kind === 'win') setInput('');
-    if (result.kind === 'win') {
-      onFinish({ setup, route: state.route, seconds: (at - state.startedAtMs) / 1000, errors: state.errors });
-    }
+    if (result.kind === 'win') finish(state, at);
   }
 
   return (
@@ -117,11 +139,19 @@ export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
               target={target}
               radiusKm={radiusKm}
               frameRadiusKm={frameRadiusKm}
+              hints={hints}
               onUnsupported={fallbackTo2d}
             />
           </Suspense>
         ) : (
-          <MapView world={world} route={route} target={target} radiusKm={radiusKm} frameRadiusKm={frameRadiusKm} />
+          <MapView
+            world={world}
+            route={route}
+            target={target}
+            radiusKm={radiusKm}
+            frameRadiusKm={frameRadiusKm}
+            hints={hints}
+          />
         )}
         <button
           type="button"
@@ -163,6 +193,7 @@ export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
             {feedback.text}
           </div>
         )}
+        <JokerBar game={game} cityName={(id) => db.get(id).name} t={t} onUse={onJoker} />
         <div className="flex gap-2">
           <input
             ref={inputRef}

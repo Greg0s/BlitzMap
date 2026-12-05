@@ -2,7 +2,7 @@ import type { CityDb } from './cityDb';
 import { DIFFICULTIES } from './config';
 import { distanceKm } from './geo';
 import { baseRadiusKm, radiusAtKm } from './radius';
-import type { City, DifficultyId } from './types';
+import type { City, DifficultyId, JokerId } from './types';
 
 export interface GameSetup {
   startId: number;
@@ -22,6 +22,18 @@ export interface GameState {
   legStartedAtMs: number;
   finishedAtMs: number | null;
   errors: number;
+  /** Jokers used so far, in order. */
+  jokers: JokerUse[];
+  /** Seconds added to the clock by jokers. */
+  penaltySeconds: number;
+}
+
+export interface JokerUse {
+  id: JokerId;
+  /** Route length when the joker was used: radar and letter hints last while it does not change. */
+  leg: number;
+  /** City the hint or the jump points to (letter and jump jokers). */
+  cityId?: number;
 }
 
 export type SubmitResult =
@@ -33,8 +45,39 @@ export type SubmitResult =
   | { kind: 'jump'; city: City }
   | { kind: 'win'; city: City };
 
+export type MoveResult = Extract<SubmitResult, { kind: 'jump' | 'win' }>;
+
 export function newGame(setup: GameSetup, nowMs: number): GameState {
-  return { setup, route: [setup.startId], startedAtMs: nowMs, legStartedAtMs: nowMs, finishedAtMs: null, errors: 0 };
+  return {
+    setup,
+    route: [setup.startId],
+    startedAtMs: nowMs,
+    legStartedAtMs: nowMs,
+    finishedAtMs: null,
+    errors: 0,
+    jokers: [],
+    penaltySeconds: 0,
+  };
+}
+
+/** Whether a city can be part of this game's route (country mode keeps the country's cities only). */
+export function isCityAllowed(setup: GameSetup, city: City): boolean {
+  const country = setup.country ?? null;
+  return country === null || city.country === country;
+}
+
+/** Clock shown to the player and used for the score: real time plus joker penalties. */
+export function elapsedSeconds(state: GameState, nowMs: number): number {
+  return ((state.finishedAtMs ?? nowMs) - state.startedAtMs) / 1000 + state.penaltySeconds;
+}
+
+/** Moves the player to a city: a jump, or the win when it is the target. Does not check the circle. */
+export function moveTo(state: GameState, city: City, nowMs: number): { state: GameState; result: MoveResult } {
+  const route = [...state.route, city.id];
+  if (city.id === state.setup.targetId) {
+    return { state: { ...state, route, finishedAtMs: nowMs }, result: { kind: 'win', city } };
+  }
+  return { state: { ...state, route, legStartedAtMs: nowMs }, result: { kind: 'jump', city } };
 }
 
 export function currentCityId(state: GameState): number {
@@ -72,8 +115,7 @@ export function submit(
     return city ? fail({ kind: 'visited', city }) : fail({ kind: 'unknown' });
   }
 
-  const country = state.setup.country ?? null;
-  const allowed = country === null ? fresh : fresh.filter((c) => c.country === country);
+  const allowed = fresh.filter((c) => isCityAllowed(state.setup, c));
   if (allowed.length === 0) {
     const city = fresh.reduce((a, b) => (b.population > a.population ? b : a));
     return fail({ kind: 'out_of_country', city });
@@ -93,9 +135,5 @@ export function submit(
   const target = inRange.find((x) => x.city.id === state.setup.targetId);
   const chosen = target ?? inRange.reduce((a, b) => (b.city.population > a.city.population ? b : a));
 
-  const route = [...state.route, chosen.city.id];
-  if (chosen.city.id === state.setup.targetId) {
-    return { state: { ...state, route, finishedAtMs: nowMs }, result: { kind: 'win', city: chosen.city } };
-  }
-  return { state: { ...state, route, legStartedAtMs: nowMs }, result: { kind: 'jump', city: chosen.city } };
+  return moveTo(state, chosen.city, nowMs);
 }
