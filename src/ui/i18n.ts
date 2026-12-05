@@ -1,0 +1,155 @@
+import type { GolfLabel } from '../core/score';
+import type { Continent, DifficultyId } from '../core/types';
+
+export type Lang = 'fr' | 'en';
+
+const fr = {
+  tagline: 'Une course géographique, mille chemins.',
+  daily: 'Défi du jour',
+  dailyDone: (score: number) => `Fait aujourd’hui · ${score} pts`,
+  freePlay: 'Partie libre',
+  play: 'Jouer',
+  region: 'Région',
+  difficulty: 'Difficulté',
+  difficulties: { easy: 'Facile', normal: 'Normal', hard: 'Difficile' } satisfies Record<DifficultyId, string>,
+  continents: {
+    any: 'Au hasard',
+    EU: 'Europe',
+    AM: 'Amériques',
+    AS: 'Asie',
+    AF: 'Afrique',
+    OC: 'Océanie',
+  } satisfies Record<Continent | 'any', string>,
+  rules:
+    'Rejoins la ville d’arrivée en tapant des villes, chacune dans le cercle autour de ta position. Le cercle grandit avec le temps et repart à zéro après chaque saut.',
+  loading: 'Chargement des villes…',
+  generating: 'Préparation du trajet…',
+  loadError: 'Impossible de charger les données.',
+  from: 'Départ',
+  to: 'Arrivée',
+  jumps: 'Sauts',
+  par: 'Par',
+  time: 'Temps',
+  inputPlaceholder: 'Tape une ville dans le cercle',
+  jump: 'Sauter',
+  giveUp: 'Abandonner',
+  fb: {
+    unknown: (name: string) => `Je ne connais pas « ${name} ». Vérifie l’orthographe.`,
+    visited: (city: string) => `Déjà visitée : ${city}.`,
+    outOfRange: (city: string, km: number) => `${city} est hors de portée : il manque ${km} km.`,
+    jump: (city: string, country: string) => `Saut vers ${city} (${country}) !`,
+  },
+  result: {
+    title: 'Arrivé !',
+    score: 'Score',
+    route: 'Ton trajet',
+    share: 'Copier le résultat',
+    copied: 'Copié !',
+    again: 'Nouvelle partie',
+    home: 'Accueil',
+  },
+  golf: {
+    albatross: 'Albatros',
+    eagle: 'Aigle',
+    birdie: 'Birdie',
+    par: 'Par',
+    bogey: 'Bogey',
+    double_bogey: 'Double bogey',
+    over: 'Au-dessus du par',
+  } satisfies Record<GolfLabel, string>,
+  attribution: 'Données : GeoNames (CC BY 4.0), Natural Earth.',
+  shareText: (label: string, jumps: number, par: number, time: string, score: number) =>
+    `BlitzMap ${label} : ${jumps} sauts (par ${par}) en ${time}, ${score} pts`,
+};
+
+export type Strings = typeof fr;
+
+const en: Strings = {
+  tagline: 'One geography race, a thousand routes.',
+  daily: 'Daily challenge',
+  dailyDone: (score: number) => `Done today · ${score} pts`,
+  freePlay: 'Free play',
+  play: 'Play',
+  region: 'Region',
+  difficulty: 'Difficulty',
+  difficulties: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
+  continents: { any: 'Random', EU: 'Europe', AM: 'Americas', AS: 'Asia', AF: 'Africa', OC: 'Oceania' },
+  rules:
+    'Reach the target city by typing cities, each inside the circle around you. The circle grows over time and resets after every jump.',
+  loading: 'Loading cities…',
+  generating: 'Preparing your route…',
+  loadError: 'Could not load the data.',
+  from: 'Start',
+  to: 'Target',
+  jumps: 'Jumps',
+  par: 'Par',
+  time: 'Time',
+  inputPlaceholder: 'Type a city inside the circle',
+  jump: 'Jump',
+  giveUp: 'Give up',
+  fb: {
+    unknown: (name) => `I don’t know “${name}”. Check the spelling.`,
+    visited: (city) => `Already visited: ${city}.`,
+    outOfRange: (city, km) => `${city} is out of range: ${km} km short.`,
+    jump: (city, country) => `Jumped to ${city} (${country})!`,
+  },
+  result: {
+    title: 'You made it!',
+    score: 'Score',
+    route: 'Your route',
+    share: 'Copy result',
+    copied: 'Copied!',
+    again: 'New game',
+    home: 'Home',
+  },
+  golf: {
+    albatross: 'Albatross',
+    eagle: 'Eagle',
+    birdie: 'Birdie',
+    par: 'Par',
+    bogey: 'Bogey',
+    double_bogey: 'Double bogey',
+    over: 'Over par',
+  },
+  attribution: 'Data: GeoNames (CC BY 4.0), Natural Earth.',
+  shareText: (label, jumps, par, time, score) => `BlitzMap ${label}: ${jumps} jumps (par ${par}) in ${time}, ${score} pts`,
+};
+
+export const STRINGS: Record<Lang, Strings> = { fr, en };
+
+export function countryName(code: string, lang: Lang): string {
+  try {
+    return new Intl.DisplayNames([lang], { type: 'region' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+export function formatTime(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** localStorage can be missing or throw (private mode, sandboxed frames). */
+export const storage = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string): void {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Not persisted: fine for conveniences.
+    }
+  },
+};
+
+export function detectLang(): Lang {
+  const saved = storage.get('blitzmap.lang');
+  if (saved === 'fr' || saved === 'en') return saved;
+  return navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en';
+}

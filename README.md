@@ -1,0 +1,36 @@
+# BlitzMap
+
+A geography race: link a start city to a target city by typing cities, each inside the jump circle of the previous one.
+
+Prototype v0.1: single-player browser game, 2D map, daily challenge and free play, in French and English.
+
+## Getting started
+
+```bash
+npm install
+npm run dev        # generates public/data/cities.json on first run
+```
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm test` | Game core unit tests (Vitest) |
+| `npm run typecheck` | TypeScript check |
+| `npm run e2e` | End-to-end test (Playwright) |
+| `npm run data` | Rebuilds the city data |
+| `npm run stats` | Prints radii, pars and daily challenges on real data, to tune `src/core/config.ts` |
+| `npm run build:static` | Static build with relative paths, for hosting in a subfolder |
+
+## Layout
+
+- `src/core/`: game rules, no UI, fully tested. Specification: [docs/core-spec.md](docs/core-spec.md).
+- `src/ui/`: React UI (home, game, result, d3-geo map).
+- `src/data/`: city file format.
+- `scripts/`: data generation and statistics.
+
+## Data
+
+- Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0), via the `cities-with-1000` npm package.
+- Base map: [Natural Earth](https://www.naturalearthdata.com/) via `world-atlas`.
