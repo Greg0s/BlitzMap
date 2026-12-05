@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { dailySeed, generateChallenge } from '../core/challenge';
 import type { GameSetup } from '../core/game';
 import { computeScore, golfLabel } from '../core/score';
@@ -7,6 +7,8 @@ import { GameScreen, type GameOutcome } from './GameScreen';
 import { detectLang, formatTime, storage, STRINGS, type Lang, type Strings } from './i18n';
 import { LogoMark, Wordmark } from './Logo';
 import { useWorld, type World } from './useWorld';
+
+const Globe = lazy(() => import('./three/Globe').then((m) => ({ default: m.Globe })));
 
 type Mode = 'daily' | 'free';
 type Screen =
@@ -44,7 +46,7 @@ export function App() {
   }, [lang]);
 
   return (
-    <div className="mx-auto flex h-full max-w-xl flex-col">
+    <div className="mx-auto flex h-dvh max-w-xl flex-col overflow-hidden">
       {status.kind === 'loading' && <Centered>{t.loading}</Centered>}
       {status.kind === 'error' && <Centered>{t.loadError}</Centered>}
       {status.kind === 'ready' && screen.kind === 'home' && (
@@ -106,7 +108,12 @@ function Home({
   const [continent, setContinent] = useState<Continent | 'any'>('any');
   const [difficulty, setDifficulty] = useState<DifficultyId>('normal');
   const [busy, setBusy] = useState(false);
+  const [sheet, setSheet] = useState<'free' | 'help' | null>(null);
   const daily = readDaily();
+  const dailySetup = useMemo(
+    () => generateChallenge(world.db, { seed: dailySeed(new Date()), difficulty: 'normal', continent: null }),
+    [world],
+  );
 
   function start(mode: Mode) {
     setBusy(true);
@@ -114,7 +121,7 @@ function Home({
     window.setTimeout(() => {
       const setup =
         mode === 'daily'
-          ? generateChallenge(world.db, { seed: dailySeed(new Date()), difficulty: 'normal', continent: null })
+          ? dailySetup
           : generateChallenge(world.db, {
               seed: `free-${Date.now()}-${Math.random()}`,
               difficulty,
@@ -128,54 +135,101 @@ function Home({
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-6 overflow-y-auto p-5">
-      <div className="flex justify-end gap-1">
-        {(['fr', 'en'] as const).map((l) => (
-          <button
-            key={l}
-            onClick={() => setLang(l)}
-            aria-pressed={lang === l}
-            className={`rounded-lg border-2 border-ink px-2 py-0.5 text-xs font-extrabold uppercase ${lang === l ? 'bg-ink text-cream' : 'bg-cream'}`}
-          >
-            {l}
-          </button>
-        ))}
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setSheet('help')}
+          aria-label={t.howToPlay}
+          className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-cream font-display font-bold"
+        >
+          ?
+        </button>
+        <div className="flex gap-1">
+          {(['fr', 'en'] as const).map((l) => (
+            <button
+              key={l}
+              onClick={() => setLang(l)}
+              aria-pressed={lang === l}
+              className={`rounded-lg border-2 border-ink px-2 py-0.5 text-xs font-extrabold uppercase ${lang === l ? 'bg-ink text-cream' : 'bg-cream'}`}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="flex flex-col items-center gap-3 pt-4 text-center">
+      <div className="flex shrink-0 flex-col items-center gap-2 pt-[2vh] text-center">
         <div className="flex items-center gap-3">
-          <LogoMark size={72} />
-          <Wordmark size={48} />
+          <LogoMark size={56} />
+          <Wordmark size={42} />
         </div>
         <p className="max-w-xs font-bold text-ink-soft">{t.tagline}</p>
       </div>
 
-      <button className="btn bg-sun py-4 text-xl" disabled={busy} onClick={() => start('daily')} data-testid="daily">
-        {busy ? t.generating : t.daily}
-      </button>
-      {daily && <p className="-mt-4 text-center text-sm font-bold text-ink-soft">{t.dailyDone(daily.score)}</p>}
+      <div className="-mx-5 min-h-0 flex-1">
+        <Suspense fallback={null}>
+          <Globe world={world} from={world.db.get(dailySetup.startId)} to={world.db.get(dailySetup.targetId)} />
+        </Suspense>
+      </div>
 
-      <div className="card flex flex-col gap-4 p-4">
-        <h2 className="font-display text-xl font-bold">{t.freePlay}</h2>
-        <Segmented
-          label={t.region}
-          value={continent}
-          options={(['any', 'EU', 'AM', 'AS', 'AF', 'OC'] as const).map((c) => [c, t.continents[c]])}
-          onChange={setContinent}
-        />
-        <Segmented
-          label={t.difficulty}
-          value={difficulty}
-          options={(['easy', 'normal', 'hard'] as const).map((d) => [d, t.difficulties[d]])}
-          onChange={setDifficulty}
-        />
-        <button className="btn bg-primary" disabled={busy} onClick={() => start('free')} data-testid="free">
-          {t.play}
+      <div className="flex shrink-0 flex-col gap-3">
+        <button className="btn bg-sun py-4 text-xl" disabled={busy} onClick={() => start('daily')} data-testid="daily">
+          {busy ? t.generating : t.daily}
+        </button>
+        {daily && <p className="-mt-2 text-center text-sm font-bold text-ink-soft">{t.dailyDone(daily.score)}</p>}
+        <button className="btn bg-primary" disabled={busy} onClick={() => setSheet('free')} data-testid="free-open">
+          {t.freePlay}
         </button>
       </div>
 
-      <p className="text-sm font-semibold text-ink-soft">{t.rules}</p>
-      <p className="mt-auto text-xs text-ink-soft">{t.attribution}</p>
+      {sheet && (
+        <div className="absolute inset-0 z-10 flex flex-col justify-end bg-ink/30" onClick={() => setSheet(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={sheet === 'free' ? t.freePlay : t.howToPlay}
+            className="card m-3 flex flex-col gap-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl font-bold">{sheet === 'free' ? t.freePlay : t.howToPlay}</h2>
+              <button
+                type="button"
+                onClick={() => setSheet(null)}
+                aria-label={t.close}
+                className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-white font-bold"
+              >
+                ×
+              </button>
+            </div>
+            {sheet === 'free' ? (
+              <>
+                <Segmented
+                  label={t.region}
+                  value={continent}
+                  options={(['any', 'EU', 'AM', 'AS', 'AF', 'OC'] as const).map((c) => [c, t.continents[c]])}
+                  onChange={setContinent}
+                />
+                <Segmented
+                  label={t.difficulty}
+                  value={difficulty}
+                  options={(['easy', 'normal', 'hard'] as const).map((d) => [d, t.difficulties[d]])}
+                  onChange={setDifficulty}
+                />
+                <button className="btn bg-primary" disabled={busy} onClick={() => start('free')} data-testid="free">
+                  {busy ? t.generating : t.play}
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold text-ink-soft">{t.rules}</p>
+                <p className="text-xs text-ink-soft">{t.attribution}</p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

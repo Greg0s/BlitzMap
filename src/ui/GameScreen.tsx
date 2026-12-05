@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DIFFICULTIES } from '../core/config';
 import { currentCityId, currentRadiusKm, jumpCount, newGame, submit, type GameSetup, type GameState, type SubmitResult } from '../core/game';
 import { distanceKm } from '../core/geo';
 import { baseRadiusKm } from '../core/radius';
-import { countryName, formatTime, type Lang, type Strings } from './i18n';
+import { countryName, formatTime, storage, type Lang, type Strings } from './i18n';
 import { MapView } from './MapView';
 import type { World } from './useWorld';
+
+const DioramaView = lazy(() => import('./three/DioramaView').then((m) => ({ default: m.DioramaView })));
+
+type View = '3d' | '2d';
 
 export interface GameOutcome {
   setup: GameSetup;
@@ -48,6 +52,12 @@ export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
   const [input, setInput] = useState('');
   const [feedback, setFeedback] = useState<Feedback>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [view, setView] = useState<View>(() => (storage.get('blitzmap.view') === '2d' ? '2d' : '3d'));
+  const switchView = useCallback((v: View) => {
+    setView(v);
+    storage.set('blitzmap.view', v);
+  }, []);
+  const fallbackTo2d = useCallback(() => setView('2d'), []);
   const difficulty = DIFFICULTIES[setup.difficulty];
 
   useEffect(() => {
@@ -97,7 +107,28 @@ export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
   return (
     <div className="relative flex h-full flex-col">
       <div className="relative flex-1 overflow-hidden">
-        <MapView world={world} route={route} target={target} radiusKm={radiusKm} frameRadiusKm={frameRadiusKm} />
+        {view === '3d' ? (
+          <Suspense fallback={null}>
+            <DioramaView
+              world={world}
+              route={route}
+              target={target}
+              radiusKm={radiusKm}
+              frameRadiusKm={frameRadiusKm}
+              onUnsupported={fallbackTo2d}
+            />
+          </Suspense>
+        ) : (
+          <MapView world={world} route={route} target={target} radiusKm={radiusKm} frameRadiusKm={frameRadiusKm} />
+        )}
+        <button
+          type="button"
+          onClick={() => switchView(view === '3d' ? '2d' : '3d')}
+          className="btn absolute right-3 bottom-3 bg-cream px-3 py-1.5 text-sm"
+          data-testid="view-toggle"
+        >
+          {view === '3d' ? t.view2d : t.view3d}
+        </button>
 
         <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-2 p-3">
           <div className="card pointer-events-auto flex items-center justify-between gap-3 px-4 py-2">

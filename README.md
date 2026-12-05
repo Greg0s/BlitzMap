@@ -20,13 +20,15 @@ npm run dev        # generates public/data/cities.json on first run
 | `npm run typecheck` | TypeScript check |
 | `npm run e2e` | End-to-end test (Playwright) |
 | `npm run data` | Rebuilds the city data |
+| `npm run data:elevation` | Rebuilds the elevation grid (needs network) |
 | `npm run stats` | Prints radii, pars and daily challenges on real data, to tune `src/core/config.ts` |
 | `npm run build:static` | Static build with relative paths, for hosting in a subfolder |
 
 ## Layout
 
 - `src/core/`: game rules, no UI, fully tested. Specification: [docs/core-spec.md](docs/core-spec.md).
-- `src/ui/`: React UI (home, game, result, d3-geo map).
+- `src/ui/`: React UI (home, game, result, d3-geo 2D map).
+- `src/ui/three/`: three.js low-poly globe (home) and diorama (game).
 - `src/data/`: city file format.
 - `scripts/`: data generation and statistics.
 
@@ -34,3 +36,4 @@ npm run dev        # generates public/data/cities.json on first run
 
 - Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0), via the `cities-with-1000` npm package.
 - Base map: [Natural Earth](https://www.naturalearthdata.com/) via `world-atlas`.
+- Elevation: [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen; sources include SRTM, GMTED2010 and ETOPO1), downsampled to `public/data/elevation.png` by `npm run data:elevation`.
