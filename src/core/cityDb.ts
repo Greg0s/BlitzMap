@@ -45,6 +45,7 @@ export class CityDb {
   private byKey = new Map<string, City[]>();
   private grid: GeoGrid;
   private refGrid: GeoGrid;
+  private popsByCountry = new Map<string, number[]>();
 
   constructor(cities: readonly City[], referencePopulation: number) {
     this.cities = cities;
@@ -75,15 +76,33 @@ export class CityDb {
     return this.grid.within(lat, lon, km);
   }
 
-  /** Distance to the k-th nearest reference city (excluding the city itself). */
-  kthReferenceDistance(city: City, k: number): number {
+  /**
+   * Distance to the k-th nearest reference city (excluding the city itself).
+   * World scope: cities at or above the database's reference population.
+   * Country scope: that country's cities at or above the given population.
+   */
+  kthReferenceDistance(city: City, k: number, scope: { country: string; minPopulation: number } | null = null): number {
     for (let km = 50; km <= 20_000; km *= 2) {
-      const found = this.refGrid.within(city.lat, city.lon, km).filter((c) => c.id !== city.id);
+      const found = scope
+        ? this.grid
+            .within(city.lat, city.lon, km)
+            .filter((c) => c.id !== city.id && c.country === scope.country && c.population >= scope.minPopulation)
+        : this.refGrid.within(city.lat, city.lon, km).filter((c) => c.id !== city.id);
       if (found.length >= k) {
         const d = found.map((c) => distanceKm(city.lat, city.lon, c.lat, c.lon)).sort((a, b) => a - b);
         return d[k - 1] ?? km;
       }
     }
     return 20_000;
+  }
+
+  /** Populations of a country's cities, largest first. */
+  countryPopulations(country: string): number[] {
+    let list = this.popsByCountry.get(country);
+    if (!list) {
+      list = this.cities.filter((c) => c.country === country).map((c) => c.population).sort((a, b) => b - a);
+      this.popsByCountry.set(country, list);
+    }
+    return list;
   }
 }

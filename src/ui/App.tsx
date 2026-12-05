@@ -1,16 +1,28 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { dailySeed, generateChallenge } from '../core/challenge';
+import { dailySeed, generateChallenge, playableCountries } from '../core/challenge';
 import type { GameSetup } from '../core/game';
 import { computeScore, golfLabel } from '../core/score';
 import type { Continent, DifficultyId } from '../core/types';
 import { GameScreen, type GameOutcome } from './GameScreen';
-import { detectLang, formatTime, storage, STRINGS, type Lang, type Strings } from './i18n';
+import { countryName, detectLang, formatTime, storage, STRINGS, type Lang, type Strings } from './i18n';
 import { LogoMark, Wordmark } from './Logo';
 import { useWorld, type World } from './useWorld';
 
 const Globe = lazy(() => import('./three/Globe').then((m) => ({ default: m.Globe })));
 
 type Mode = 'daily' | 'free';
+type Scope = 'country' | 'continent';
+
+/** Last country played, else the browser's region, else France. */
+function defaultCountry(playable: string[]): string {
+  const saved = storage.get('blitzmap.country');
+  if (saved && playable.includes(saved)) return saved;
+  for (const tag of navigator.languages ?? [navigator.language]) {
+    const region = tag.split('-')[1]?.toUpperCase();
+    if (region && playable.includes(region)) return region;
+  }
+  return playable.includes('FR') ? 'FR' : (playable[0] ?? 'FR');
+}
 type Screen =
   | { kind: 'home' }
   | { kind: 'game'; mode: Mode; setup: GameSetup; key: number }
@@ -105,7 +117,16 @@ function Home({
   setLang: (l: Lang) => void;
   onStart: (mode: Mode, setup: GameSetup) => void;
 }) {
+  const [scope, setScope] = useState<Scope>(() => (storage.get('blitzmap.scope') === 'continent' ? 'continent' : 'country'));
   const [continent, setContinent] = useState<Continent | 'any'>('any');
+  const countries = useMemo(
+    () =>
+      playableCountries(world.db)
+        .map(({ country: code }) => ({ code, name: countryName(code, lang) }))
+        .sort((a, b) => a.name.localeCompare(b.name, lang)),
+    [world, lang],
+  );
+  const [country, setCountry] = useState<string>(() => defaultCountry(countries.map((c) => c.code)));
   const [difficulty, setDifficulty] = useState<DifficultyId>('normal');
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<'free' | 'help' | null>(null);
@@ -119,17 +140,24 @@ function Home({
     setBusy(true);
     // Let the "preparing" state paint before the (synchronous) generation.
     window.setTimeout(() => {
-      const setup =
-        mode === 'daily'
-          ? dailySetup
-          : generateChallenge(world.db, {
-              seed: `free-${Date.now()}-${Math.random()}`,
-              difficulty,
-              continent: continent === 'any' ? null : continent,
-              minPopulation: 200_000,
-              minPar: 3,
-              maxPar: 7,
-            });
+      const seed = `free-${Date.now()}-${Math.random()}`;
+      let setup: GameSetup;
+      if (mode === 'daily') setup = dailySetup;
+      else if (scope === 'country') {
+        storage.set('blitzmap.scope', scope);
+        storage.set('blitzmap.country', country);
+        setup = generateChallenge(world.db, { seed, difficulty, continent: null, country });
+      } else {
+        storage.set('blitzmap.scope', scope);
+        setup = generateChallenge(world.db, {
+          seed,
+          difficulty,
+          continent: continent === 'any' ? null : continent,
+          minPopulation: 200_000,
+          minPar: 3,
+          maxPar: 7,
+        });
+      }
       onStart(mode, setup);
     }, 30);
   }
@@ -206,11 +234,35 @@ function Home({
             {sheet === 'free' ? (
               <>
                 <Segmented
-                  label={t.region}
-                  value={continent}
-                  options={(['any', 'EU', 'AM', 'AS', 'AF', 'OC'] as const).map((c) => [c, t.continents[c]])}
-                  onChange={setContinent}
+                  label={t.scope}
+                  value={scope}
+                  options={(['country', 'continent'] as const).map((v) => [v, t.scopes[v]])}
+                  onChange={setScope}
                 />
+                {scope === 'country' ? (
+                  <label className="flex flex-col gap-2">
+                    <span className="text-xs font-extrabold uppercase tracking-wide text-ink-soft">{t.country}</span>
+                    <select
+                      value={country}
+                      onChange={(e) => setCountry(e.target.value)}
+                      data-testid="country"
+                      className="rounded-xl border-2 border-ink bg-white px-3 py-2 font-bold"
+                    >
+                      {countries.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <Segmented
+                    label={t.region}
+                    value={continent}
+                    options={(['any', 'EU', 'AM', 'AS', 'AF', 'OC'] as const).map((c) => [c, t.continents[c]])}
+                    onChange={setContinent}
+                  />
+                )}
                 <Segmented
                   label={t.difficulty}
                   value={difficulty}

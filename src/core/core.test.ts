@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generateChallenge } from './challenge';
-import { DIFFICULTIES, RADIUS } from './config';
+import { generateChallenge, playableCountries } from './challenge';
+import { COUNTRY, DIFFICULTIES, RADIUS } from './config';
 import { makeDb, refBand } from './fixtures';
 import { currentRadiusKm, jumpCount, newGame, submit } from './game';
 import { distanceKm } from './geo';
@@ -171,5 +171,81 @@ describe('generateChallenge', () => {
     expect(a).toEqual(b);
     expect(a.par).toBeGreaterThanOrEqual(3);
     expect(a.par).toBeLessThanOrEqual(5);
+  });
+});
+
+describe('country mode', () => {
+  // Country AA: small towns on the equator. Country BB: a dense band of reference cities, plus border towns.
+  const aa = [
+    { name: 'Start', lat: 0, lon: 0 },
+    { name: 'Near', lat: 0, lon: 0.3 }, // ~33 km
+    { name: 'Twin', lat: 0, lon: 0.25, population: 6_000 }, // ~28 km, small
+    { name: 'Goal', lat: 0, lon: 0.6 },
+  ].map((c) => ({ population: 6_000, country: 'AA', ...c }));
+  const bb = [
+    { name: 'Border', lat: 0, lon: 0.2 }, // ~22 km, but abroad
+    { name: 'Twin', lat: 0, lon: 0.3, population: 90_000 }, // bigger homonym, abroad
+  ].map((c) => ({ population: 6_000, country: 'BB', ...c }));
+  const db = makeDb([...aa, ...bb, ...refBand(-1, 2).map((c) => ({ ...c, country: 'BB' }))]);
+  const world = { startId: 0, targetId: 3, par: 2, difficulty: 'normal' as const };
+  const inAA = { ...world, country: 'AA' };
+
+  it('measures density with the country\'s own reference cities only', () => {
+    expect(currentRadiusKm(db, newGame(world, 0), 0)).toBe(RADIUS.minKm);
+    // AA has no reference city: the radius falls back to the maximum.
+    expect(currentRadiusKm(db, newGame(inAA, 0), 0)).toBe(RADIUS.maxKm);
+  });
+
+  it('refuses cities of another country', () => {
+    expect(submit(db, newGame(world, 0), 'Border', 0).result.kind).toBe('jump');
+    const r = submit(db, newGame(inAA, 0), 'Border', 0);
+    expect(r.result.kind).toBe('out_of_country');
+    if (r.result.kind === 'out_of_country') expect(r.result.city.country).toBe('BB');
+    expect(r.state.errors).toBe(1);
+  });
+
+  it('resolves homonyms among the country\'s cities only', () => {
+    const r = submit(db, newGame(inAA, 0), 'Twin', 0);
+    expect(r.result.kind).toBe('jump');
+    if (r.result.kind === 'jump') expect(r.result.city.country).toBe('AA');
+  });
+
+  it('computes the par through the country\'s cities only', () => {
+    // No reference city: every base radius is the maximum (700 km, par radius 1,225 km).
+    // C0 → C2 is ~1,334 km: one stop is needed, and the only one in between is abroad.
+    const cities = [
+      { name: 'C0', lat: 0, lon: 0, country: 'AA' },
+      { name: 'C1', lat: 0, lon: 6, country: 'BB' },
+      { name: 'C2', lat: 0, lon: 12, country: 'AA' },
+    ];
+    const noRefs = Number.POSITIVE_INFINITY;
+    expect(computePar(makeDb(cities, noRefs), 0, 2, normal)).toBe(2);
+    expect(computePar(makeDb(cities, noRefs), 0, 2, normal, 25, 'AA')).toBeNull();
+    const withDetour = makeDb([...cities, { name: 'C3', lat: 5, lon: 6, country: 'AA' }], noRefs);
+    expect(computePar(withDetour, 0, 2, normal, 25, 'AA')).toBe(2);
+  });
+
+  it('draws start and target among the country\'s biggest cities', () => {
+    const cities = Array.from({ length: 41 }, (_, i) => ({
+      name: `C${i}`,
+      lat: 0,
+      lon: i * 0.5,
+      population: 100_000 + i,
+      country: i % 2 === 0 ? 'AA' : 'BB',
+    }));
+    const db4 = makeDb([...cities, ...refBand(-1, 21).map((c) => ({ ...c, country: 'AA' }))]);
+    const opts = { difficulty: 'normal' as const, continent: null, country: 'AA', seed: 'free-1' };
+    const a = generateChallenge(db4, opts);
+    expect(generateChallenge(db4, opts)).toEqual(a);
+    expect(a.country).toBe('AA');
+    expect(db4.get(a.startId).country).toBe('AA');
+    expect(db4.get(a.targetId).country).toBe('AA');
+    expect(db4.get(a.startId).population).toBeGreaterThan(20_000);
+  });
+
+  it('offers only countries with enough cities', () => {
+    const many = Array.from({ length: COUNTRY.minCities }, (_, i) => ({ name: `A${i}`, lat: 0, lon: i * 0.01, country: 'AA' }));
+    const few = [{ name: 'B0', lat: 1, lon: 1, country: 'BB' }];
+    expect(playableCountries(makeDb([...many, ...few]))).toEqual([{ country: 'AA', cities: COUNTRY.minCities }]);
   });
 });

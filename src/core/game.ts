@@ -9,6 +9,8 @@ export interface GameSetup {
   targetId: number;
   par: number;
   difficulty: DifficultyId;
+  /** Country mode: only this country's cities are accepted (ISO alpha-2). Absent or null: whole world. */
+  country?: string | null;
 }
 
 export interface GameState {
@@ -26,6 +28,7 @@ export type SubmitResult =
   | { kind: 'empty' }
   | { kind: 'unknown' }
   | { kind: 'visited'; city: City }
+  | { kind: 'out_of_country'; city: City }
   | { kind: 'out_of_range'; city: City; missingKm: number }
   | { kind: 'jump'; city: City }
   | { kind: 'win'; city: City };
@@ -43,7 +46,7 @@ export const jumpCount = (state: GameState) => state.route.length - 1;
 
 export function currentRadiusKm(db: CityDb, state: GameState, nowMs: number): number {
   const difficulty = DIFFICULTIES[state.setup.difficulty];
-  const base = baseRadiusKm(db, db.get(currentCityId(state)), difficulty);
+  const base = baseRadiusKm(db, db.get(currentCityId(state)), difficulty, state.setup.country ?? null);
   return radiusAtKm(base, (nowMs - state.legStartedAtMs) / 1000, difficulty);
 }
 
@@ -69,9 +72,16 @@ export function submit(
     return city ? fail({ kind: 'visited', city }) : fail({ kind: 'unknown' });
   }
 
+  const country = state.setup.country ?? null;
+  const allowed = country === null ? fresh : fresh.filter((c) => c.country === country);
+  if (allowed.length === 0) {
+    const city = fresh.reduce((a, b) => (b.population > a.population ? b : a));
+    return fail({ kind: 'out_of_country', city });
+  }
+
   const here = db.get(currentCityId(state));
   const radius = currentRadiusKm(db, state, nowMs);
-  const withDistance = fresh.map((city) => ({ city, d: distanceKm(here.lat, here.lon, city.lat, city.lon) }));
+  const withDistance = allowed.map((city) => ({ city, d: distanceKm(here.lat, here.lon, city.lat, city.lon) }));
   const inRange = withDistance.filter((x) => x.d <= radius);
 
   if (inRange.length === 0) {

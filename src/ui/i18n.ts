@@ -12,6 +12,9 @@ const fr = {
   close: 'Fermer',
   play: 'Jouer',
   region: 'Région',
+  scope: 'Terrain de jeu',
+  scopes: { country: 'Un pays', continent: 'Un continent' },
+  country: 'Pays',
   difficulty: 'Difficulté',
   difficulties: { easy: 'Facile', normal: 'Normal', hard: 'Difficile' } satisfies Record<DifficultyId, string>,
   continents: {
@@ -40,6 +43,7 @@ const fr = {
   fb: {
     unknown: (name: string) => `Je ne connais pas « ${name} ». Vérifie l’orthographe.`,
     visited: (city: string) => `Déjà visitée : ${city}.`,
+    outOfCountry: (city: string, country: string) => `${city} (${country}) est hors du pays de la course.`,
     outOfRange: (city: string, km: number) => `${city} est hors de portée : il manque ${km} km.`,
     jump: (city: string, country: string) => `Saut vers ${city} (${country}) !`,
   },
@@ -77,6 +81,9 @@ const en: Strings = {
   close: 'Close',
   play: 'Play',
   region: 'Region',
+  scope: 'Playing field',
+  scopes: { country: 'One country', continent: 'One continent' },
+  country: 'Country',
   difficulty: 'Difficulty',
   difficulties: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
   continents: { any: 'Random', EU: 'Europe', AM: 'Americas', AS: 'Asia', AF: 'Africa', OC: 'Oceania' },
@@ -98,6 +105,7 @@ const en: Strings = {
   fb: {
     unknown: (name) => `I don’t know “${name}”. Check the spelling.`,
     visited: (city) => `Already visited: ${city}.`,
+    outOfCountry: (city, country) => `${city} (${country}) is outside this race’s country.`,
     outOfRange: (city, km) => `${city} is out of range: ${km} km short.`,
     jump: (city, country) => `Jumped to ${city} (${country})!`,
   },

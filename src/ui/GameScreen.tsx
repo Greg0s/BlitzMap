@@ -37,6 +37,8 @@ function feedbackFor(result: SubmitResult, input: string, lang: Lang, t: Strings
       return { tone: 'error', text: t.fb.unknown(input.trim()) };
     case 'visited':
       return { tone: 'error', text: t.fb.visited(result.city.name) };
+    case 'out_of_country':
+      return { tone: 'error', text: t.fb.outOfCountry(result.city.name, countryName(result.city.country, lang)) };
     case 'out_of_range':
       return { tone: 'error', text: t.fb.outOfRange(result.city.name, Math.ceil(result.missingKm)) };
     case 'jump':
@@ -72,7 +74,7 @@ export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
   const target = db.get(setup.targetId);
   const current = db.get(currentCityId(game));
   const radiusKm = currentRadiusKm(db, game, now);
-  const frameRadiusKm = baseRadiusKm(db, current, difficulty) * difficulty.growthMax;
+  const frameRadiusKm = baseRadiusKm(db, current, difficulty, setup.country ?? null) * difficulty.growthMax;
   const seconds = ((game.finishedAtMs ?? now) - game.startedAtMs) / 1000;
   const growth = Math.min(1, (now - game.legStartedAtMs) / 1000 / difficulty.growthSeconds);
 
@@ -83,14 +85,14 @@ export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
       hint: () => {
         const r = currentRadiusKm(db, game, Date.now());
         const visited = new Set(game.route);
-        const options = db.within(current.lat, current.lon, r).filter((c) => !visited.has(c.id));
+        const options = db.within(current.lat, current.lon, r).filter((c) => !visited.has(c.id) && (!setup.country || c.country === setup.country));
         const best = options.sort(
           (a, b) => distanceKm(a.lat, a.lon, target.lat, target.lon) - distanceKm(b.lat, b.lon, target.lat, target.lon),
         )[0];
         return best?.name ?? null;
       },
     };
-  }, [db, game, current, target]);
+  }, [db, game, current, target, setup.country]);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
