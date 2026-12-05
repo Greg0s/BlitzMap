@@ -90,3 +90,25 @@ export const AUTOCOMPLETE = {
   minChars: 2,
   maxSuggestions: 5,
 };
+
+export const PICK = {
+  /** Cities offered at each jump in pick mode (one best, the others are decoys). */
+  options: 4,
+  /** Options are drawn among this many of the best-known cities in the circle. */
+  poolSize: 30,
+  /** An offered city is at least this share of the circle radius away, so every pick is a real jump. */
+  minJumpShare: 0.3,
+  /** A pool city closer than this share of the radius to a bigger pool city is skipped (suburbs). */
+  spacingShare: 0.12,
+  /** The best city is the most populous one getting at least this share of the largest possible gain. */
+  bestGainShare: 0.75,
+  /** A decoy gets at least this share of the radius less closer to the target than the best city. */
+  decoyGapShare: 0.3,
+  /** Decoys that lose more than this share of the radius are "backwards"; the others are "sideways". */
+  backwardShare: 0.3,
+  /** Decoys per kind; missing ones are filled with any decoy. */
+  sideways: 2,
+  backward: 1,
+  /** The pick par gives up past this many jumps. */
+  maxPar: 30,
+};

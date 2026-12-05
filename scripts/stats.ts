@@ -5,6 +5,8 @@ import { DIFFICULTIES, RADIUS } from '../src/core/config';
 import { computePar } from '../src/core/par';
 import { baseRadiusKm } from '../src/core/radius';
 import { dailySeed, generateChallenge, playableCountries } from '../src/core/challenge';
+import { newGame } from '../src/core/game';
+import { pickOptions, pickPar } from '../src/core/pick';
 import { parseCities, type CitiesFile } from '../src/data/format';
 
 const t0 = performance.now();
@@ -37,4 +39,25 @@ for (const cc of ['FR', 'DE', 'US', 'JP', 'BE', 'CH', 'IE', 'MA']) {
   const t = performance.now();
   const s = generateChallenge(db, { seed: `country-${cc}`, difficulty: 'normal', continent: null, country: cc });
   console.log(`${cc}: ${db.get(s.startId).name} → ${db.get(s.targetId).name}, par ${s.par}, ${Math.round(performance.now() - t)} ms`);
+}
+
+console.log('Pick mode: par and first-leg options');
+for (const [label, opts] of [
+  ['FR', { country: 'FR' }],
+  ['DE', { country: 'DE' }],
+  ['US', { country: 'US' }],
+  ['BE', { country: 'BE' }],
+  ['EU', { continent: 'EU' as const, minPopulation: 200_000, minPar: 3, maxPar: 7 }],
+  ['AS', { continent: 'AS' as const, minPopulation: 200_000, minPar: 3, maxPar: 7 }],
+] as const) {
+  for (const difficulty of ['easy', 'normal', 'hard'] as const) {
+    const s = generateChallenge(db, { seed: `pick-${label}`, difficulty, continent: null, ...opts });
+    const t = performance.now();
+    const par = pickPar(db, s);
+    const ms = Math.round(performance.now() - t);
+    const options = pickOptions(db, newGame(s, 0))
+      .map((o) => `${o.best ? '*' : ''}${o.city.name} ${o.gainKm > 0 ? '+' : ''}${Math.round(o.gainKm)}`)
+      .join(', ');
+    console.log(`${label} ${difficulty}: ${db.get(s.startId).name} → ${db.get(s.targetId).name}, type par ${s.par}, pick par ${par} (${ms} ms) | ${options}`);
+  }
 }

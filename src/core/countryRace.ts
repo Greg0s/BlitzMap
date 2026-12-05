@@ -1,6 +1,7 @@
 import { COUNTRY_RACE } from './config';
 import { normalizeName } from './normalize';
 import { hashString, mulberry32 } from './random';
+import type { InputMode } from './game';
 import type { DifficultyId } from './types';
 
 /** A country of the "country to country" mode. */
@@ -92,6 +93,8 @@ export interface CountryRaceSetup {
   target: string;
   par: number;
   difficulty: DifficultyId;
+  /** Typing names (default) or picking one of the offered neighbours. */
+  input?: InputMode;
 }
 
 export interface CountryRaceState {

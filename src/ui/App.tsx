@@ -3,7 +3,9 @@ import { dailySeed, generateChallenge, playableCountries } from '../core/challen
 import { generateCountryRace, type CountryRaceSetup } from '../core/countryRace';
 import { countryGraph, flag } from './countries';
 import { CountryRaceScreen } from './CountryRaceScreen';
-import type { GameSetup } from '../core/game';
+import type { GameSetup, InputMode } from '../core/game';
+import { pickPar } from '../core/pick';
+import type { CityDb } from '../core/cityDb';
 import { computeScore, golfLabel } from '../core/score';
 import type { Continent, DifficultyId } from '../core/types';
 import { GameScreen } from './GameScreen';
@@ -47,11 +49,26 @@ interface DailyRecord {
   seconds: number;
 }
 
-const todayKey = () => `blitzmap.daily.${dailySeed(new Date())}`;
+/** Daily records are kept per game mode: typing and picking have different pars. */
+const todayKey = (input: InputMode) => `blitzmap.daily.${dailySeed(new Date())}${input === 'pick' ? '.pick' : ''}`;
 
-function readDaily(): DailyRecord | null {
+const INPUT_MODES: InputMode[] = ['pick', 'type'];
+
+/** Picking is the default; typing is the expert mode. */
+function savedInputMode(): InputMode {
+  return storage.get('blitzmap.input') === 'type' ? 'type' : 'pick';
+}
+
+/** Sets the pick-mode par, or null when picking the best city never reaches the target. */
+function forInput(db: CityDb, setup: GameSetup, input: InputMode): GameSetup | null {
+  if (input === 'type') return { ...setup, input };
+  const par = pickPar(db, setup);
+  return par === null ? null : { ...setup, input, par };
+}
+
+function readDaily(input: InputMode): DailyRecord | null {
   try {
-    const raw = storage.get(todayKey());
+    const raw = storage.get(todayKey(input));
     return raw ? (JSON.parse(raw) as DailyRecord) : null;
   } catch {
     return null;
@@ -92,7 +109,8 @@ export function App() {
           t={t}
           onQuit={() => setScreen({ kind: 'home' })}
           onFinish={(outcome) => {
-            if (screen.mode === 'daily' && !readDaily()) {
+            const input = screen.setup.input ?? 'type';
+            if (screen.mode === 'daily' && !readDaily(input)) {
               const jumps = outcome.route.length - 1;
               const record: DailyRecord = {
                 score: computeScore(jumps, outcome.setup.par, outcome.seconds),
@@ -100,7 +118,7 @@ export function App() {
                 par: outcome.setup.par,
                 seconds: outcome.seconds,
               };
-              storage.set(todayKey(), JSON.stringify(record));
+              storage.set(todayKey(input), JSON.stringify(record));
             }
             setScreen({
               kind: 'result',
@@ -165,8 +183,13 @@ function Home({
   const [country, setCountry] = useState<string>(() => defaultCountry(countries.map((c) => c.code)));
   const [difficulty, setDifficulty] = useState<DifficultyId>('normal');
   const [busy, setBusy] = useState(false);
+  const [input, setInput] = useState<InputMode>(savedInputMode);
+  const chooseInput = (v: InputMode) => {
+    setInput(v);
+    storage.set('blitzmap.input', v);
+  };
   const [sheet, setSheet] = useState<'free' | 'help' | null>(null);
-  const daily = readDaily();
+  const daily = readDaily(input);
   const dailySetup = useMemo(
     () => generateChallenge(world.db, { seed: dailySeed(new Date()), difficulty: 'normal', continent: null }),
     [world],
@@ -177,27 +200,32 @@ function Home({
     // Let the "preparing" state paint before the (synchronous) generation.
     window.setTimeout(() => {
       const seed = `free-${Date.now()}-${Math.random()}`;
-      let setup: GameSetup;
       if (mode === 'free' && scope === 'countries') {
         storage.set('blitzmap.scope', scope);
-        onStartRace(generateCountryRace(countryGraph, seed, difficulty));
+        onStartRace({ ...generateCountryRace(countryGraph, seed, difficulty), input });
         return;
       }
-      if (mode === 'daily') setup = dailySetup;
-      else if (scope === 'country') {
-        storage.set('blitzmap.scope', scope);
-        storage.set('blitzmap.country', country);
-        setup = generateChallenge(world.db, { seed, difficulty, continent: null, country });
-      } else {
-        storage.set('blitzmap.scope', scope);
-        setup = generateChallenge(world.db, {
-          seed,
+      const draw = (attempt: number): GameSetup => {
+        const s = `${seed}-${attempt}`;
+        if (scope === 'country') {
+          return generateChallenge(world.db, { seed: s, difficulty, continent: null, country });
+        }
+        return generateChallenge(world.db, {
+          seed: s,
           difficulty,
           continent: continent === 'any' ? null : continent,
           minPopulation: 200_000,
           minPar: 3,
           maxPar: 7,
         });
+      };
+      let setup: GameSetup | null = null;
+      if (mode === 'daily') setup = forInput(world.db, dailySetup, input) ?? { ...dailySetup, input: 'type' };
+      else {
+        storage.set('blitzmap.scope', scope);
+        if (scope === 'country') storage.set('blitzmap.country', country);
+        for (let attempt = 0; setup === null && attempt < 10; attempt++) setup = forInput(world.db, draw(attempt), input);
+        setup ??= { ...draw(0), input: 'type' };
       }
       onStart(mode, setup);
     }, 30);
@@ -275,6 +303,12 @@ function Home({
             {sheet === 'free' ? (
               <>
                 <Segmented
+                  label={t.inputMode}
+                  value={input}
+                  options={INPUT_MODES.map((v) => [v, t.inputModes[v]] as const)}
+                  onChange={chooseInput}
+                />
+                <Segmented
                   label={t.scope}
                   value={scope}
                   options={SCOPES.map((v) => [v, t.scopes[v]] as const)}
@@ -318,6 +352,7 @@ function Home({
               </>
             ) : (
               <>
+                <p className="font-semibold text-ink-soft">{t.pickRules}</p>
                 <p className="font-semibold text-ink-soft">{t.rules}</p>
                 <p className="text-xs text-ink-soft">{t.attribution}</p>
               </>
@@ -414,7 +449,7 @@ function Result({
         <h2 className="mb-2 font-display text-lg font-bold">{t.result.route}</h2>
         <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm font-bold">
           {stops.map((stop, i) => (
-            <li key={stop.key} className="flex items-center gap-1">
+            <li key={`${i}-${stop.key}`} className="flex items-center gap-1">
               {i > 0 && <span className="text-jump">⚡</span>}
               <span>{stop.text}</span>
             </li>

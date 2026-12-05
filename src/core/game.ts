@@ -11,7 +11,11 @@ export interface GameSetup {
   difficulty: DifficultyId;
   /** Country mode: only this country's cities are accepted (ISO alpha-2). Absent or null: whole world. */
   country?: string | null;
+  /** How the player moves: typing names (default) or picking one of the offered cities (src/core/pick.ts). */
+  input?: InputMode;
 }
+
+export type InputMode = 'type' | 'pick';
 
 export interface GameState {
   setup: GameSetup;
