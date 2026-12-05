@@ -5,7 +5,9 @@ Geography racing game: type cities inside a growing jump circle to travel from a
 ## Layout
 
 - `src/core/` — pure game rules (no DOM, no React). Every rule has a test in `src/core/core.test.ts`. Spec: `docs/core-spec.md`. Tunable numbers live only in `src/core/config.ts`.
-- `src/ui/` — React screens and the d3-geo map. All user-facing text goes through `src/ui/i18n.ts`.
+- `src/ui/` — React screens and the d3-geo 2D map. All user-facing text goes through `src/ui/i18n.ts`.
+- `src/ui/three/` — three.js low-poly globe (home) and diorama (game). The diorama follows the readability rules in its header comment.
+- `public/data/elevation.png` — committed elevation grid, rebuilt with `npm run data:elevation`.
 - `src/data/format.ts` — compact row format of `public/data/cities.json` (generated, git-ignored).
 - `scripts/build-cities.ts` — builds the city file from GeoNames (`cities-with-1000` package).
 

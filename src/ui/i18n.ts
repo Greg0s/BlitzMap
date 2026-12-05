@@ -33,6 +33,8 @@ const fr = {
   inputPlaceholder: 'Tape une ville dans le cercle',
   jump: 'Sauter',
   giveUp: 'Abandonner',
+  view2d: 'Carte 2D',
+  view3d: 'Vue 3D',
   fb: {
     unknown: (name: string) => `Je ne connais pas « ${name} ». Vérifie l’orthographe.`,
     visited: (city: string) => `Déjà visitée : ${city}.`,
@@ -57,7 +59,7 @@ const fr = {
     double_bogey: 'Double bogey',
     over: 'Au-dessus du par',
   } satisfies Record<GolfLabel, string>,
-  attribution: 'Données : GeoNames (CC BY 4.0), Natural Earth.',
+  attribution: 'Données : GeoNames (CC BY 4.0), Natural Earth, relief Terrain Tiles (Mapzen, SRTM, GMTED, ETOPO1).',
   shareText: (label: string, jumps: number, par: number, time: string, score: number) =>
     `BlitzMap ${label} : ${jumps} sauts (par ${par}) en ${time}, ${score} pts`,
 };
@@ -87,6 +89,8 @@ const en: Strings = {
   inputPlaceholder: 'Type a city inside the circle',
   jump: 'Jump',
   giveUp: 'Give up',
+  view2d: '2D map',
+  view3d: '3D view',
   fb: {
     unknown: (name) => `I don’t know “${name}”. Check the spelling.`,
     visited: (city) => `Already visited: ${city}.`,
@@ -111,7 +115,7 @@ const en: Strings = {
     double_bogey: 'Double bogey',
     over: 'Over par',
   },
-  attribution: 'Data: GeoNames (CC BY 4.0), Natural Earth.',
+  attribution: 'Data: GeoNames (CC BY 4.0), Natural Earth, elevation Terrain Tiles (Mapzen, SRTM, GMTED, ETOPO1).',
   shareText: (label, jumps, par, time, score) => `BlitzMap ${label}: ${jumps} jumps (par ${par}) in ${time}, ${score} pts`,
 };
 

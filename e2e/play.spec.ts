@@ -22,4 +22,11 @@ test('plays the daily challenge from home to result', async ({ page }) => {
   await input.fill(hint ?? '');
   await input.press('Enter');
   await expect(page.getByTestId('jumps')).toHaveText('1');
+
+  // Switch between the 3D diorama and the 2D map.
+  const toggle = page.getByTestId('view-toggle');
+  const before = await toggle.textContent();
+  await toggle.click();
+  await expect(toggle).not.toHaveText(before ?? '');
+  await expect(page.getByTestId('map').or(page.getByTestId('diorama'))).toBeVisible();
 });

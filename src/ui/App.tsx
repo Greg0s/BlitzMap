@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { dailySeed, generateChallenge } from '../core/challenge';
 import type { GameSetup } from '../core/game';
 import { computeScore, golfLabel } from '../core/score';
@@ -7,6 +7,8 @@ import { GameScreen, type GameOutcome } from './GameScreen';
 import { detectLang, formatTime, storage, STRINGS, type Lang, type Strings } from './i18n';
 import { LogoMark, Wordmark } from './Logo';
 import { useWorld, type World } from './useWorld';
+
+const Globe = lazy(() => import('./three/Globe').then((m) => ({ default: m.Globe })));
 
 type Mode = 'daily' | 'free';
 type Screen =
@@ -107,6 +109,10 @@ function Home({
   const [difficulty, setDifficulty] = useState<DifficultyId>('normal');
   const [busy, setBusy] = useState(false);
   const daily = readDaily();
+  const dailySetup = useMemo(
+    () => generateChallenge(world.db, { seed: dailySeed(new Date()), difficulty: 'normal', continent: null }),
+    [world],
+  );
 
   function start(mode: Mode) {
     setBusy(true);
@@ -114,7 +120,7 @@ function Home({
     window.setTimeout(() => {
       const setup =
         mode === 'daily'
-          ? generateChallenge(world.db, { seed: dailySeed(new Date()), difficulty: 'normal', continent: null })
+          ? dailySetup
           : generateChallenge(world.db, {
               seed: `free-${Date.now()}-${Math.random()}`,
               difficulty,
@@ -148,6 +154,12 @@ function Home({
           <Wordmark size={48} />
         </div>
         <p className="max-w-xs font-bold text-ink-soft">{t.tagline}</p>
+      </div>
+
+      <div className="-mx-5 -my-2 h-72 shrink-0">
+        <Suspense fallback={null}>
+          <Globe world={world} from={world.db.get(dailySetup.startId)} to={world.db.get(dailySetup.targetId)} />
+        </Suspense>
       </div>
 
       <button className="btn bg-sun py-4 text-xl" disabled={busy} onClick={() => start('daily')} data-testid="daily">
