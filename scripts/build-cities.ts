@@ -4,7 +4,8 @@
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { normalizeName } from '../src/core/normalize';
 import type { Continent } from '../src/core/types';
 import type { CitiesFile, CityRow } from '../src/data/format';
@@ -41,18 +42,34 @@ function continentFromTimezone(tz: string): Continent | '' {
   }
 }
 
+/**
+ * Display names from the i18n-cities package (a more recent GeoNames export, keyed by GeoNames id):
+ * English is its main name, French comes from its French translations.
+ */
+type I18nCityRow = [number, string, ...unknown[]];
+const i18nDir = dirname(fileURLToPath(import.meta.resolve('i18n-cities')));
+const i18nBase = (await import(pathToFileURL(join(i18nDir, 'data/cities-1000.js')).href)) as {
+  default: { cities: I18nCityRow[] };
+};
+const i18nFr = (await import('i18n-cities/locales/fr')) as { default: { cities: Record<string, string> } };
+const englishById = new Map(i18nBase.default.cities.map(([id, name]) => [id, name]));
+const frenchById = i18nFr.default.cities;
+
 const lines = readFileSync(pkg.file, 'utf8').split('\n');
 const rows: CityRow[] = [];
 for (const line of lines) {
   const f = line.split('\t');
   if (f.length < 19) continue;
-  const [, name = '', ascii = '', alternates = '', lat = '', lon = '', , , country = ''] = f;
+  const [geonameId = '', name = '', ascii = '', alternates = '', lat = '', lon = '', , , country = ''] = f;
   const population = Number(f[14] ?? 0);
   if (!(population >= MIN_POPULATION)) continue;
+  const en = englishById.get(Number(geonameId)) ?? name;
+  const fr = frenchById[geonameId] ?? en;
   const mainKey = normalizeName(name);
   const seen = new Set([mainKey]);
   const alts: string[] = [];
-  for (const alt of [ascii, ...alternates.split(',')]) {
+  // Display names come first so that they are always accepted as input.
+  for (const alt of [en, fr, ascii, ...alternates.split(',')]) {
     const a = alt.trim();
     if (!a || !LATIN.test(a)) continue;
     const key = normalizeName(a);
@@ -68,12 +85,15 @@ for (const line of lines) {
     population,
     continentFromTimezone(f[17] ?? ''),
     alts.join('|'),
+    en === name ? '' : en,
+    fr === en ? '' : fr,
   ]);
 }
 
 const file: CitiesFile = {
-  version: 1,
-  source: 'GeoNames cities1000 (geonames.org), via the cities-with-1000 npm package',
+  version: 2,
+  source:
+    'GeoNames cities1000 (geonames.org), via the cities-with-1000 npm package; English and French display names from GeoNames via the i18n-cities npm package',
   license: 'CC BY 4.0',
   cities: rows,
 };

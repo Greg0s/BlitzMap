@@ -1,5 +1,5 @@
 import type { GolfLabel } from '../core/score';
-import type { Continent, DifficultyId } from '../core/types';
+import type { City, Continent, DifficultyId } from '../core/types';
 
 export type Lang = 'fr' | 'en';
 
@@ -139,6 +139,17 @@ export function countryName(code: string, lang: Lang): string {
   } catch {
     return code;
   }
+}
+
+/** A city's display name in the UI language (GeoNames main names are sometimes in the local language). */
+export function cityLabel(city: City, lang: Lang): string {
+  return city.labels?.[lang] ?? city.name;
+}
+
+/** Copy of a city whose name is its display name, for views that print `name`. */
+export function localizeCity(city: City, lang: Lang): City {
+  const name = cityLabel(city, lang);
+  return name === city.name ? city : { ...city, name };
 }
 
 export function formatTime(seconds: number): string {

@@ -12,6 +12,8 @@ export interface City {
   continent: Continent | null;
   /** Alternate names (Latin script) accepted as input. */
   altNames: string[];
+  /** Display names by UI language; absent in test fixtures, where the name is shown. */
+  labels?: { en: string; fr: string };
 }
 
 export type DifficultyId = 'easy' | 'normal' | 'hard';

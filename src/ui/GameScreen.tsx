@@ -3,7 +3,7 @@ import { DIFFICULTIES } from '../core/config';
 import { currentCityId, currentRadiusKm, jumpCount, newGame, submit, type GameSetup, type GameState, type SubmitResult } from '../core/game';
 import { distanceKm } from '../core/geo';
 import { baseRadiusKm } from '../core/radius';
-import { countryName, formatTime, storage, type Lang, type Strings } from './i18n';
+import { cityLabel, countryName, localizeCity, formatTime, storage, type Lang, type Strings } from './i18n';
 import { MapView } from './MapView';
 import type { World } from './useWorld';
 
@@ -36,14 +36,14 @@ function feedbackFor(result: SubmitResult, input: string, lang: Lang, t: Strings
     case 'unknown':
       return { tone: 'error', text: t.fb.unknown(input.trim()) };
     case 'visited':
-      return { tone: 'error', text: t.fb.visited(result.city.name) };
+      return { tone: 'error', text: t.fb.visited(cityLabel(result.city, lang)) };
     case 'out_of_country':
-      return { tone: 'error', text: t.fb.outOfCountry(result.city.name, countryName(result.city.country, lang)) };
+      return { tone: 'error', text: t.fb.outOfCountry(cityLabel(result.city, lang), countryName(result.city.country, lang)) };
     case 'out_of_range':
-      return { tone: 'error', text: t.fb.outOfRange(result.city.name, Math.ceil(result.missingKm)) };
+      return { tone: 'error', text: t.fb.outOfRange(cityLabel(result.city, lang), Math.ceil(result.missingKm)) };
     case 'jump':
     case 'win':
-      return { tone: 'ok', text: t.fb.jump(result.city.name, countryName(result.city.country, lang)) };
+      return { tone: 'ok', text: t.fb.jump(cityLabel(result.city, lang), countryName(result.city.country, lang)) };
   }
 }
 
@@ -70,8 +70,8 @@ export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
 
   useEffect(() => inputRef.current?.focus(), []);
 
-  const route = useMemo(() => game.route.map((id) => db.get(id)), [game.route, db]);
-  const target = db.get(setup.targetId);
+  const route = useMemo(() => game.route.map((id) => localizeCity(db.get(id), lang)), [game.route, db, lang]);
+  const target = useMemo(() => localizeCity(db.get(setup.targetId), lang), [db, setup.targetId, lang]);
   const current = db.get(currentCityId(game));
   const radiusKm = currentRadiusKm(db, game, now);
   const frameRadiusKm = baseRadiusKm(db, current, difficulty, setup.country ?? null) * difficulty.growthMax;

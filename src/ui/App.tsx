@@ -4,7 +4,7 @@ import type { GameSetup } from '../core/game';
 import { computeScore, golfLabel } from '../core/score';
 import type { Continent, DifficultyId } from '../core/types';
 import { GameScreen, type GameOutcome } from './GameScreen';
-import { countryName, detectLang, formatTime, storage, STRINGS, type Lang, type Strings } from './i18n';
+import { cityLabel, countryName, detectLang, formatTime, storage, STRINGS, type Lang, type Strings } from './i18n';
 import { LogoMark, Wordmark } from './Logo';
 import { useWorld, type World } from './useWorld';
 
@@ -94,7 +94,7 @@ export function App() {
         />
       )}
       {status.kind === 'ready' && screen.kind === 'result' && (
-        <Result world={status.world} outcome={screen.outcome} t={t} onHome={() => setScreen({ kind: 'home' })} />
+        <Result world={status.world} outcome={screen.outcome} t={t} lang={lang} onHome={() => setScreen({ kind: 'home' })} />
       )}
     </div>
   );
@@ -317,7 +317,19 @@ function Segmented<T extends string>({
   );
 }
 
-function Result({ world, outcome, t, onHome }: { world: World; outcome: GameOutcome; t: Strings; onHome: () => void }) {
+function Result({
+  world,
+  outcome,
+  t,
+  lang,
+  onHome,
+}: {
+  world: World;
+  outcome: GameOutcome;
+  t: Strings;
+  lang: Lang;
+  onHome: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   const jumps = outcome.route.length - 1;
   const score = computeScore(jumps, outcome.setup.par, outcome.seconds);
@@ -356,7 +368,7 @@ function Result({ world, outcome, t, onHome }: { world: World; outcome: GameOutc
           {outcome.route.map((id, i) => (
             <li key={id} className="flex items-center gap-1">
               {i > 0 && <span className="text-jump">⚡</span>}
-              <span>{world.db.get(id).name}</span>
+              <span>{cityLabel(world.db.get(id), lang)}</span>
             </li>
           ))}
         </ol>
