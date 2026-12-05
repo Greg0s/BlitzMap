@@ -4,7 +4,7 @@ import type { GameSetup } from '../core/game';
 import { computeScore, golfLabel } from '../core/score';
 import type { Continent, DifficultyId } from '../core/types';
 import { GameScreen, type GameOutcome } from './GameScreen';
-import { detectLang, formatTime, STRINGS, type Lang, type Strings } from './i18n';
+import { detectLang, formatTime, storage, STRINGS, type Lang, type Strings } from './i18n';
 import { LogoMark, Wordmark } from './Logo';
 import { useWorld, type World } from './useWorld';
 
@@ -25,7 +25,7 @@ const todayKey = () => `blitzmap.daily.${dailySeed(new Date())}`;
 
 function readDaily(): DailyRecord | null {
   try {
-    const raw = localStorage.getItem(todayKey());
+    const raw = storage.get(todayKey());
     return raw ? (JSON.parse(raw) as DailyRecord) : null;
   } catch {
     return null;
@@ -40,7 +40,7 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    localStorage.setItem('blitzmap.lang', lang);
+    storage.set('blitzmap.lang', lang);
   }, [lang]);
 
   return (
@@ -73,7 +73,7 @@ export function App() {
                 par: outcome.setup.par,
                 seconds: outcome.seconds,
               };
-              localStorage.setItem(todayKey(), JSON.stringify(record));
+              storage.set(todayKey(), JSON.stringify(record));
             }
             setScreen({ kind: 'result', mode: screen.mode, outcome });
           }}

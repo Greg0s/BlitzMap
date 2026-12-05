@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test --trace off",
-    "stats": "tsx scripts/stats.ts"
+    "stats": "tsx scripts/stats.ts",
+    "build:static": "npm run prebuild && tsc -b && vite build --base=./"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",

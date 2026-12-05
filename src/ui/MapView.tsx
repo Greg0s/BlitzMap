@@ -64,14 +64,17 @@ export function MapView({ world, route, target, radiusKm, frameRadiusKm, showTar
         ),
       ],
     };
-    const pad = Math.min(width, height) * 0.12;
+    // Leave room for labels on the sides and for the score card over the top of the map.
+    const padX = Math.max(48, width * 0.16);
+    const top = Math.min(height * 0.4, 130);
+    const bottom = 40;
     return geoOrthographic()
       .rotate([-mid[0], -mid[1]])
       .clipAngle(90)
       .fitExtent(
         [
-          [pad, pad],
-          [Math.max(pad + 1, width - pad), Math.max(pad + 1, height - pad)],
+          [padX, top],
+          [Math.max(padX + 1, width - padX), Math.max(top + 1, height - bottom)],
         ],
         frame,
       );

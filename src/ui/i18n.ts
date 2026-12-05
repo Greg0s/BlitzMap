@@ -130,8 +130,26 @@ export function formatTime(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** localStorage can be missing or throw (private mode, sandboxed frames). */
+export const storage = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string): void {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Not persisted: fine for conveniences.
+    }
+  },
+};
+
 export function detectLang(): Lang {
-  const saved = localStorage.getItem('blitzmap.lang');
+  const saved = storage.get('blitzmap.lang');
   if (saved === 'fr' || saved === 'en') return saved;
   return navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en';
 }
