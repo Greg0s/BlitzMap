@@ -1,5 +1,5 @@
 import type { GolfLabel } from '../core/score';
-import type { Continent, DifficultyId } from '../core/types';
+import type { Continent, DifficultyId, JokerId } from '../core/types';
 
 export type Lang = 'fr' | 'en';
 
@@ -78,6 +78,21 @@ const fr = {
   attribution: 'Données : GeoNames (CC BY 4.0), Natural Earth, relief Terrain Tiles (Mapzen, SRTM, GMTED, ETOPO1).',
   shareText: (label: string, jumps: number, par: number, time: string, score: number) =>
     `BlitzMap ${label} : ${jumps} sauts (par ${par}) en ${time}, ${score} pts`,
+  jokers: {
+    title: 'Jokers',
+    names: { radar: 'Radar', letter: 'Initiale', jump: 'Saut auto' } satisfies Record<JokerId, string>,
+    help: {
+      radar: 'Montre les villes du cercle, sans leur nom.',
+      letter: 'Donne l’initiale d’une ville du cercle qui te rapproche.',
+      jump: 'Saute tout seul vers une ville qui te rapproche.',
+    } satisfies Record<JokerId, string>,
+    cost: (seconds: number) => `+${seconds} s`,
+    left: (n: number) => `reste ${n}`,
+    radar: (n: number) => `Radar : ${n} ville${n > 1 ? 's' : ''} dans le cercle.`,
+    letter: (letter: string) => `Indice : une ville du cercle commence par « ${letter} ».`,
+    jump: (city: string, country: string) => `Saut auto vers ${city} (${country}).`,
+    noCity: 'Aucune ville dans le cercle pour l’instant : attends qu’il grandisse.',
+  },
 };
 
 export type Strings = typeof fr;
@@ -149,6 +164,21 @@ const en: Strings = {
   },
   attribution: 'Data: GeoNames (CC BY 4.0), Natural Earth, elevation Terrain Tiles (Mapzen, SRTM, GMTED, ETOPO1).',
   shareText: (label, jumps, par, time, score) => `BlitzMap ${label}: ${jumps} jumps (par ${par}) in ${time}, ${score} pts`,
+  jokers: {
+    title: 'Jokers',
+    names: { radar: 'Radar', letter: 'First letter', jump: 'Auto-jump' },
+    help: {
+      radar: 'Shows the cities inside the circle, without their names.',
+      letter: 'Gives the first letter of a city in the circle that gets you closer.',
+      jump: 'Jumps on its own to a city that gets you closer.',
+    },
+    cost: (seconds) => `+${seconds} s`,
+    left: (n) => `${n} left`,
+    radar: (n) => `Radar: ${n} ${n > 1 ? 'cities' : 'city'} inside the circle.`,
+    letter: (letter) => `Hint: a city in the circle starts with “${letter}”.`,
+    jump: (city, country) => `Auto-jump to ${city} (${country}).`,
+    noCity: 'No city inside the circle yet: wait for it to grow.',
+  },
 };
 
 export const STRINGS: Record<Lang, Strings> = { fr, en };

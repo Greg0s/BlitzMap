@@ -15,3 +15,6 @@ export interface City {
 }
 
 export type DifficultyId = 'easy' | 'normal' | 'hard';
+
+/** Anti-blocking aids: show the cities in the circle, give a first letter, or jump automatically. */
+export type JokerId = 'radar' | 'letter' | 'jump';

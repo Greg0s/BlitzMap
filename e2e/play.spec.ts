@@ -73,3 +73,27 @@ test('plays a country to country race', async ({ page }) => {
   await expect(page.getByTestId('jumps')).toHaveText('1');
   await expect(page.getByTestId('country-map')).toBeVisible();
 });
+
+test('uses the anti-blocking jokers', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('free-open').click();
+  await page.getByTestId('country').selectOption('FR');
+  await page.getByTestId('free').click();
+  await expect(page.getByTestId('target')).toBeVisible({ timeout: 30_000 });
+  if ((await page.getByTestId('map').count()) === 0) await page.getByTestId('view-toggle').click();
+
+  // Radar: unnamed dots in the circle, once per leg.
+  await page.getByTestId('joker-radar').click();
+  await expect(page.getByTestId('radar-dot').first()).toBeVisible();
+  await expect(page.getByTestId('joker-radar')).toBeDisabled();
+
+  // First letter: the hint replaces the joker's name until the next jump.
+  await page.getByTestId('joker-letter').click();
+  await expect(page.getByTestId('joker-letter')).toContainText('…');
+
+  // Auto-jump: counts as a jump and ends the radar.
+  await page.getByTestId('joker-jump').click();
+  await expect(page.getByTestId('jumps')).toHaveText('1');
+  await expect(page.getByTestId('radar-dot')).toHaveCount(0);
+  await expect(page.getByTestId('joker-jump')).toBeDisabled();
+});

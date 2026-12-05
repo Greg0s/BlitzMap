@@ -88,6 +88,9 @@ export class Diorama {
   private ring: THREE.Mesh;
   private disc: THREE.Mesh;
   private radiusKm = 0;
+  private hints: City[] = [];
+  private hintKey = '';
+  private hintGroup = new THREE.Group();
   private raf = 0;
   private ro: ResizeObserver;
   private labels = new Map<string, HTMLDivElement>();
@@ -145,7 +148,7 @@ export class Diorama {
     );
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.renderOrder = 10;
-    this.scene.add(this.disc, this.ring);
+    this.scene.add(this.disc, this.ring, this.hintGroup);
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -178,10 +181,41 @@ export class Diorama {
     this.camFrom = previousLook && !this.still ? previousLook : null;
     this.camAnimStart = performance.now();
     this.syncLabels();
+    this.hintKey = '';
+    this.setHints(this.hints);
   }
 
   setRadius(km: number) {
     this.radiusKm = km;
+  }
+
+  /** Radar joker: small unnamed markers drawn over the relief, like the circle (rule 4). */
+  setHints(cities: City[]) {
+    this.hints = cities;
+    const key = `${this.legKey}|${cities.map((c) => c.id).join(',')}`;
+    if (key === this.hintKey || !this.leg) return;
+    this.hintKey = key;
+    disposeTree(this.hintGroup);
+    this.hintGroup.clear();
+    if (cities.length === 0) return;
+    const leg = this.leg;
+    const layer = (radius: number, color: string, order: number) => {
+      const mesh = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(radius, radius, 0.04, 10),
+        new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true }),
+        cities.length,
+      );
+      mesh.renderOrder = order;
+      const m = new THREE.Matrix4();
+      cities.forEach((c, i) => {
+        const [x, z] = this.project(c.lat, c.lon, leg);
+        m.makeTranslation(x, Math.max(TOP, leg.heightAt(x, z)) + 0.06, z);
+        mesh.setMatrixAt(i, m);
+      });
+      this.hintGroup.add(mesh);
+    };
+    layer(0.18, PALETTE.jump, 11);
+    layer(0.1, '#FFF8EC', 12);
   }
 
   dispose() {

@@ -24,6 +24,8 @@ interface Props {
   /** Largest radius of this leg, used to frame the map so it does not zoom while the circle grows. */
   frameRadiusKm: number;
   showTargetLabel?: boolean;
+  /** Radar joker: unnamed cities inside the circle. */
+  hints?: City[];
 }
 
 function useSize<T extends HTMLElement>() {
@@ -47,7 +49,7 @@ const circle = (c: City, km: number) =>
     .radius(kmToDegrees(km))
     .precision(2)();
 
-export function MapView({ world, route, target, radiusKm, frameRadiusKm, showTargetLabel = true }: Props) {
+export function MapView({ world, route, target, radiusKm, frameRadiusKm, showTargetLabel = true, hints = [] }: Props) {
   const [ref, { width, height }] = useSize<HTMLDivElement>();
   const current = route[route.length - 1] ?? target;
 
@@ -110,6 +112,12 @@ export function MapView({ world, route, target, radiusKm, frameRadiusKm, showTar
             strokeWidth={3}
             strokeDasharray="10 7"
           />
+          {hints.map((c) => {
+            const p = pt(c);
+            return p ? (
+              <circle key={`h${c.id}`} cx={p[0]} cy={p[1]} r={4} fill={C.cream} stroke={C.jump} strokeWidth={2} data-testid="radar-dot" />
+            ) : null;
+          })}
           {route.length > 1 && (
             <path d={path(routeLine) ?? ''} fill="none" stroke={C.jump} strokeWidth={5} strokeLinecap="round" />
           )}
