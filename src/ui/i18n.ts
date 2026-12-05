@@ -93,6 +93,7 @@ const fr = {
     jump: (city: string, country: string) => `Saut auto vers ${city} (${country}).`,
     noCity: 'Aucune ville dans le cercle pour l’instant : attends qu’il grandisse.',
   },
+  suggestions: 'Villes du cercle',
 };
 
 export type Strings = typeof fr;
@@ -179,6 +180,7 @@ const en: Strings = {
     jump: (city, country) => `Auto-jump to ${city} (${country}).`,
     noCity: 'No city inside the circle yet: wait for it to grow.',
   },
+  suggestions: 'Cities inside the circle',
 };
 
 export const STRINGS: Record<Lang, Strings> = { fr, en };

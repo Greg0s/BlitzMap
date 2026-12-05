@@ -4,6 +4,7 @@ import { currentCityId, currentRadiusKm, elapsedSeconds, jumpCount, newGame, sub
 import { bestCity, playJoker, radarCities, type JokerResult } from '../core/jokers';
 import { baseRadiusKm } from '../core/radius';
 import { countryName, formatTime, storage, type Lang, type Strings } from './i18n';
+import { suggestCities } from '../core/suggest';
 import { JokerBar } from './JokerBar';
 import { MapView } from './MapView';
 import type { JokerId } from '../core/types';
@@ -95,6 +96,9 @@ export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
   const frameRadiusKm = baseRadiusKm(db, current, difficulty, setup.country ?? null) * difficulty.growthMax;
   const seconds = elapsedSeconds(game, now);
   const hints = useMemo(() => radarCities(db, game, now), [db, game, now]);
+  // Easy only: refreshed when the input changes and every second while the circle grows.
+  const tick = Math.floor(now / 1000);
+  const suggestions = useMemo(() => suggestCities(db, game, input, tick * 1000), [db, game, input, tick]);
   const growth = Math.min(1, (now - game.legStartedAtMs) / 1000 / difficulty.growthSeconds);
 
   // Development hook used by end-to-end tests: a valid city name that gets closer to the target.
@@ -120,10 +124,14 @@ export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    submitName(input);
+  }
+
+  function submitName(name: string) {
     const at = Date.now();
-    const { state, result } = submit(db, game, input, at);
+    const { state, result } = submit(db, game, name, at);
     setGame(state);
-    setFeedback(feedbackFor(result, input, lang, t));
+    setFeedback(feedbackFor(result, name, lang, t));
     if (result.kind === 'jump' || result.kind === 'win') setInput('');
     if (result.kind === 'win') finish(state, at);
   }
@@ -194,6 +202,25 @@ export function GameScreen({ world, setup, lang, t, onFinish, onQuit }: Props) {
           </div>
         )}
         <JokerBar game={game} cityName={(id) => db.get(id).name} t={t} onUse={onJoker} />
+        {suggestions.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto" role="group" aria-label={t.suggestions}>
+            {suggestions.map((s) => (
+              <button
+                key={s.city.id}
+                type="button"
+                onClick={() => {
+                  submitName(s.label);
+                  inputRef.current?.focus();
+                }}
+                data-testid="suggestion"
+                className="font-display shrink-0 rounded-xl border-2 border-ink bg-mint px-3 py-1 text-sm font-semibold text-ink shadow-hard-sm active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+              >
+                {s.label}
+                {s.viaAltName && <span className="font-sans text-xs font-bold text-ink-soft"> · {s.city.name}</span>}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex gap-2">
           <input
             ref={inputRef}

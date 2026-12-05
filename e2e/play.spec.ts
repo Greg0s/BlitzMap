@@ -97,3 +97,19 @@ test('uses the anti-blocking jokers', async ({ page }) => {
   await expect(page.getByTestId('radar-dot')).toHaveCount(0);
   await expect(page.getByTestId('joker-jump')).toBeDisabled();
 });
+
+test('suggests cities inside the circle in easy difficulty', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('free-open').click();
+  await page.getByTestId('country').selectOption('FR');
+  await page.getByRole('button', { name: /^(Easy|Facile)$/ }).click();
+  await page.getByTestId('free').click();
+  await expect(page.getByTestId('target')).toBeVisible({ timeout: 30_000 });
+
+  const hint = await page.evaluate(() => window.__blitzmap?.hint() ?? null);
+  expect(hint).not.toBeNull();
+  await page.getByRole('textbox').fill((hint ?? '').slice(0, 3));
+  await expect(page.getByTestId('suggestion').first()).toBeVisible();
+  await page.getByTestId('suggestion').first().click();
+  await expect(page.getByTestId('jumps')).toHaveText('1');
+});
