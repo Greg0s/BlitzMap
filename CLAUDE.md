@@ -1,10 +1,10 @@
 # BlitzMap
 
-Geography racing game: type cities inside a growing jump circle to travel from a start city to a target city. Web first, Android later (Capacitor). The product owner writes in French; UI strings are FR + EN.
+Geography racing game: type cities inside a growing jump circle to travel from a start city to a target city. Web first, Android later (Capacitor). UI strings are FR + EN; everything else in the repo (code, comments, docs, commits, PRs, branch names) is in English.
 
 ## Layout
 
-- `src/core/` — pure game rules (no DOM, no React). Every rule has a test in `src/core/core.test.ts`. Spec: `docs/spec-coeur-de-jeu.md` (French). Tunable numbers live only in `src/core/config.ts`.
+- `src/core/` — pure game rules (no DOM, no React). Every rule has a test in `src/core/core.test.ts`. Spec: `docs/core-spec.md`. Tunable numbers live only in `src/core/config.ts`.
 - `src/ui/` — React screens and the d3-geo map. All user-facing text goes through `src/ui/i18n.ts`.
 - `src/data/format.ts` — compact row format of `public/data/cities.json` (generated, git-ignored).
 - `scripts/build-cities.ts` — builds the city file from GeoNames (`cities-with-1000` package).
@@ -20,3 +20,4 @@ Geography racing game: type cities inside a growing jump circle to travel from a
 - Keep `src/core` pure and deterministic: pass time (`nowMs`) and seeds in, never read clocks or `Math.random` inside core.
 - When a rule changes, update the spec and its test in the same change.
 - Design tokens (pastel contrasté palette, Fredoka/Nunito, 3px ink borders, 4px hard shadow) are in `src/index.css`.
+- Commits follow Conventional Commits with a gitmoji, e.g. `✨ feat: add daily challenge`.

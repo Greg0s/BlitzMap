@@ -1,35 +1,36 @@
 # BlitzMap
 
-Course géographique : relie une ville de départ à une ville d'arrivée en tapant des villes, chacune dans le cercle de saut de la précédente.
+A geography race: link a start city to a target city by typing cities, each inside the jump circle of the previous one.
 
-Prototype v0.1 : jeu solo dans le navigateur, carte 2D, défi du jour et parties libres, en français et en anglais.
+Prototype v0.1: single-player browser game, 2D map, daily challenge and free play, in French and English.
 
-## Démarrer
+## Getting started
 
 ```bash
 npm install
-npm run dev        # génère public/data/cities.json au premier lancement
+npm run dev        # generates public/data/cities.json on first run
 ```
 
-## Commandes
+## Commands
 
-| Commande | Rôle |
+| Command | Purpose |
 | --- | --- |
-| `npm run dev` | Serveur de développement |
-| `npm test` | Tests unitaires du cœur de jeu (Vitest) |
-| `npm run typecheck` | Vérification TypeScript |
-| `npm run e2e` | Test de bout en bout (Playwright) |
-| `npm run data` | Régénère les données de villes |
-| `npm run stats` | Affiche rayons, pars et défis du jour sur les vraies données, pour régler `src/core/config.ts` |
+| `npm run dev` | Development server |
+| `npm test` | Game core unit tests (Vitest) |
+| `npm run typecheck` | TypeScript check |
+| `npm run e2e` | End-to-end test (Playwright) |
+| `npm run data` | Rebuilds the city data |
+| `npm run stats` | Prints radii, pars and daily challenges on real data, to tune `src/core/config.ts` |
+| `npm run build:static` | Static build with relative paths, for hosting in a subfolder |
 
-## Organisation
+## Layout
 
-- `src/core/` : règles du jeu, sans interface, entièrement testées. Spécification : [docs/spec-coeur-de-jeu.md](docs/spec-coeur-de-jeu.md).
-- `src/ui/` : interface React (accueil, partie, résultat, carte d3-geo).
-- `src/data/` : format du fichier de villes.
-- `scripts/` : génération des données et statistiques.
+- `src/core/`: game rules, no UI, fully tested. Specification: [docs/core-spec.md](docs/core-spec.md).
+- `src/ui/`: React UI (home, game, result, d3-geo map).
+- `src/data/`: city file format.
+- `scripts/`: data generation and statistics.
 
-## Données
+## Data
 
-- Villes : [GeoNames](https://www.geonames.org/) (CC BY 4.0), via le paquet npm `cities-with-1000`.
-- Fonds de carte : [Natural Earth](https://www.naturalearthdata.com/) via `world-atlas`.
+- Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0), via the `cities-with-1000` npm package.
+- Base map: [Natural Earth](https://www.naturalearthdata.com/) via `world-atlas`.
